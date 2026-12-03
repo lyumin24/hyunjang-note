@@ -540,8 +540,15 @@ function renderSearch(){
   const pinned=S.sols.filter(s=>s.pinned);
   const freq=S.sols.filter(s=>!s.pinned && (s.views||0)>0).sort((a,b)=>b.views-a.views).slice(0,5);
   let html=`<div class="search"><input id="q" type="text" enterkeyhint="search" placeholder="무슨 문제예요?  예) 아이피, 와파" autocomplete="off" value="${esc(query)}"><button class="clear" id="qclear" aria-label="지우기">✕</button></div>
-  <div class="hint">치는 즉시 검색돼요 · 줄임말·오타 OK · PC에선 <kbd>/</kbd> 키로 바로 검색</div>`;
-  if(!query.trim()){
+  <div class="hint">치는 즉시 검색돼요 · 줄임말·오타 OK · PC에선 <kbd>/</kbd> 키로 바로 검색</div>
+  <div id="results"></div>`;
+  return html;
+}
+function searchHomeHTML(){
+  const pinned=S.sols.filter(s=>s.pinned);
+  const freq=S.sols.filter(s=>!s.pinned && (s.views||0)>0).sort((a,b)=>b.views-a.views).slice(0,5);
+  let html='';
+  {
     if(S.todaySchool){
       const ls=S.logs.filter(l=>l.school===S.todaySchool);
       const warn=ls.filter(l=>l.status!=='해결').concat(ls.filter(l=>l.status==='해결')).slice(0,4);
@@ -553,11 +560,12 @@ function renderSearch(){
     const memoN=S.memos.filter(m=>!m.done).length;
     if(memoN) html+=`<div class="banner" style="cursor:pointer" data-go="memo">✍️ 정리 안 한 빠른 메모 <b>${memoN}개</b>가 있어요 → 정리하러 가기</div>`;
     html+=backupBanner();
-  } else {
-    const res=search(query);
-    html+=`<div id="results">${resultsHTML(res)}</div>`;
   }
   return html;
+}
+function updateResults(){
+  const r=$('#results'); if(!r) return;
+  r.innerHTML = query.trim() ? resultsHTML(search(query)) : searchHomeHTML();
 }
 function resultsHTML(res){
   if(!res.length) return `<div class="empty">검색 결과가 없어요 🤔<br><span class="hint">다른 단어로 찾아보거나, 해결하고 나서 ✍️ 메모에 기록해두세요</span></div>`;
@@ -660,10 +668,9 @@ function render(){
   m.innerHTML = view==='search'?renderSearch(): view==='memo'?renderMemo(): view==='logs'?renderLogs(): view==='sols'?renderSols(): renderSettings();
   if(view==='search'){
     const q=$('#q');
-    q.addEventListener('input',()=>{ query=q.value; const r=$('#results');
-      if(query.trim() && r){ r.innerHTML=resultsHTML(search(query)); }
-      else { const pos=q.selectionStart; render(); const nq=$('#q'); nq.focus(); nq.setSelectionRange(pos,pos); } });
-    $('#qclear').onclick=()=>{ query=''; render(); $('#q').focus(); };
+    updateResults();
+    q.addEventListener('input',()=>{ query=q.value; updateResults(); });
+    $('#qclear').onclick=()=>{ query=''; q.value=''; updateResults(); q.focus(); };
   }
   if(view==='logs') $('#logFilter').onchange=e=>{ logFilter=e.target.value; render(); };
   if(view==='settings'){
