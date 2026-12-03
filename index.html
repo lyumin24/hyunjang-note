@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>현장노트</title>
+<meta name="description" content="대학별 현장 운영 일지와 해결방법">
+<meta name="theme-color" content="#2f6fed">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="현장노트">
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --text:#1c1f24; --sub:#5f6672; --line:#e3e6eb;
+  --accent:#2f6fed; --accent-soft:#e8efff; --ok:#1f9d55; --ok-soft:#e3f6ea;
+  --warn:#c77700; --warn-soft:#fff3dc; --bad:#d64545; --bad-soft:#fde8e8;
+  --chip:#eef0f3; --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --card:#1c1f24; --text:#e9ecf1; --sub:#9aa2ae; --line:#2c3138;
+    --accent:#6b9bff; --accent-soft:#1f2b45; --ok:#4cc581; --ok-soft:#18311f;
+    --warn:#f0a73a; --warn-soft:#3a2c14; --bad:#ff7b7b; --bad-soft:#3d1d1d;
+    --chip:#2a2f36; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121417; --card:#1c1f24; --text:#e9ecf1; --sub:#9aa2ae; --line:#2c3138;
+  --accent:#6b9bff; --accent-soft:#1f2b45; --ok:#4cc581; --ok-soft:#18311f;
+  --warn:#f0a73a; --warn-soft:#3a2c14; --bad:#ff7b7b; --bad-soft:#3d1d1d;
+  --chip:#2a2f36; --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 96px}
+header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:12px 0 8px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.3px}
+.today{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
+.today select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 6px;max-width:150px}
+nav.tabs{display:flex;gap:4px;margin-top:10px}
+nav.tabs button{flex:1;border:0;background:transparent;padding:8px 4px;border-radius:10px;color:var(--sub);font-weight:600;font-size:15px}
+nav.tabs button.on{background:var(--card);color:var(--accent);box-shadow:var(--shadow)}
+@media (max-width:640px){
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;background:var(--card);border-top:1px solid var(--line);
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:30}
+  nav.tabs button{font-size:12px;display:flex;flex-direction:column;align-items:center;gap:1px}
+  nav.tabs button.on{box-shadow:none;background:var(--accent-soft)}
+}
+.ico{font-size:17px}
+.search{position:relative;margin-top:6px}
+.search input{width:100%;font-size:19px;padding:15px 44px 15px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);outline:none}
+.search input:focus{border-color:var(--accent)}
+.search .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:var(--chip);border-radius:50%;width:30px;height:30px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 2px}
+.section-title{font-size:13px;font-weight:700;color:var(--sub);margin:18px 2px 8px;display:flex;align-items:center;justify-content:space-between}
+.favs{display:flex;flex-wrap:wrap;gap:8px}
+.fav{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px;box-shadow:var(--shadow)}
+.fav.pin{border-color:var(--accent);color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0;box-shadow:var(--shadow)}
+.card.sol{border-left:5px solid var(--accent)}
+.card h3{margin:0 0 6px;font-size:17px;line-height:1.35}
+.action-big{font-size:18px;font-weight:700;margin:6px 0;color:var(--text)}
+.action-big .arrow{color:var(--accent)}
+.meta{font-size:13px;color:var(--sub)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12.5px;color:var(--sub);margin:2px 3px 2px 0}
+.chip.sel{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chip.btn{border:1px dashed var(--line);cursor:pointer;background:transparent}
+.badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}
+.st-해결{background:var(--ok-soft);color:var(--ok)}
+.st-임시조치{background:var(--warn-soft);color:var(--warn)}
+.st-미해결{background:var(--bad-soft);color:var(--bad)}
+.st-원인불명{background:var(--warn-soft);color:var(--warn)}
+.st-{background:var(--chip);color:var(--sub)}
+.kv{display:grid;grid-template-columns:52px 1fr;gap:4px 10px;font-size:15px;margin-top:6px}
+.kv b{color:var(--sub);font-weight:600;font-size:13px;padding-top:2px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--sub)}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:5px 9px;font-size:13px}
+.steps{list-style:none;padding:0;margin:8px 0}
+.steps li{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:16px}
+.steps li:last-child{border-bottom:0}
+.steps .box{flex:none;width:24px;height:24px;border:2px solid var(--line);border-radius:7px;margin-top:1px;display:grid;place-items:center;font-size:14px;color:#fff}
+.steps li.done .box{background:var(--ok);border-color:var(--ok)}
+.steps li.done span.t{color:var(--sub);text-decoration:line-through}
+.tip{background:var(--warn-soft);border-radius:10px;padding:8px 12px;font-size:14px;margin-top:8px}
+.banner{background:var(--accent-soft);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
+.banner b{color:var(--accent)}
+.empty{text-align:center;color:var(--sub);padding:30px 10px}
+.school-h{font-size:18px;font-weight:800;margin:22px 2px 4px}
+.event-h{font-size:14px;font-weight:700;color:var(--sub);margin:12px 2px 2px}
+label.f{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 4px}
+.in, textarea.in, select.in{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 11px;outline:none}
+.in:focus{border-color:var(--accent)}
+textarea.in{min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:641px){.modal-bg{align-items:center}}
+.modal{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 24px}
+@media (min-width:641px){.modal{border-radius:18px}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;background:var(--bg);padding:6px 0 10px;z-index:2}
+.modal-head h2{margin:0;font-size:18px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;font-size:14px;max-width:90vw}
+.draft{border:2px solid var(--accent-soft)}
+.suggest{background:var(--accent-soft);border-radius:10px;padding:8px 12px;font-size:14px;margin-top:10px}
+.memo-item{white-space:pre-wrap}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+kbd{background:var(--chip);border-radius:4px;padding:0 5px;font-size:12px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>📒 현장노트</h1>
+      <div class="today">📍 오늘 <select id="todaySel"></select></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-v="search"><span class="ico">🔍</span>검색</button>
+      <button data-v="memo"><span class="ico">✍️</span>메모</button>
+      <button data-v="logs"><span class="ico">📒</span>일지</button>
+      <button data-v="sols"><span class="ico">📘</span>해결방법</button>
+      <button data-v="settings"><span class="ico">⚙️</span>설정</button>
+    </nav>
+  </header>
+  <main id="main"></main>
+</div>
+<div id="modalRoot"></div>
+
+<script>
+'use strict';
+/* ================= 저장소 ================= */
+const KEY = 'hyunjangnote.v1';
+const STATUSES = ['해결','임시조치','미해결','원인불명'];
+const AI_SITES = {
+  claude:{name:'Claude', url:'https://claude.ai/new'},
+  chatgpt:{name:'ChatGPT', url:'https://chatgpt.com/'},
+  gemini:{name:'Gemini', url:'https://gemini.google.com/app'}
+};
+const DEFAULT_ABBR = {
+  '고대':'고려대','단대':'단국대','연대':'연세대','성대':'성균관대','성균관':'성균관대','한대':'한양대','중대':'중앙대',
+  '경대':'경희대','외대':'한국외대','시립대':'서울시립대','서울대':'서울대','이대':'이화여대','숙대':'숙명여대','건대':'건국대',
+  '동대':'동국대','홍대':'홍익대','국민':'국민대','숭실':'숭실대','인하':'인하대','아주':'아주대',
+  '와파':'와이파이','wifi':'와이파이','아이피':'IP','채위':'채점위원','f5':'갱신','새로고침':'갱신','로그오프':'로그아웃'
+};
+const DEFAULT_TAGRULES = {
+  '네트워크':['네트워크','와이파이','유심','kt','skt','lg u+','안테나','인터넷','통신','연결 안'],
+  '태블릿':['태블릿','tab'],
+  '채점시스템':['채점지','본채점','진행상황','채점하기','완료해제','문제번호','로그인','로그아웃','채점 화면'],
+  '출결':['출결','입실','퇴실','미확인','결시'],
+  '채점위원':['채점위원','싸인','서명'],
+  '화면':['정렬','화면','확대','ctrl','브라우저'],
+  '설정':['설정','true','false'],
+  '인쇄':['인쇄','프린트']
+};
+const KEYWORD_TAGS = ['IP','KT','SKT','와이파이','재접속','갱신','완료해제','교체','로그인','예비태블릿'];
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+function seed(){
+  const L = (o)=>Object.assign({id:uid(),date:'',place:'',tip:'',tags:[],status:'해결',createdAt:Date.now()},o);
+  const l1=L({school:'단국대',event:'실기',place:'체육관 지하2층',
+    situation:'전자출결 네트워크(유심) 연결 안 됨. KT 사용자가 주로 안 됨 (태블릿 유심 KT, 교수님 KT). 전 주 음악관에서도 네트워크 안 돼서 와이파이 사용함(SKT)',
+    action:'예비 태블릿 2대로 교체 → 그래도 안 됨 → 와이파이로 연결',
+    result:'와이파이로 정상 진행. 학교 측 네트워크/안테나 문제로 추정되나 확실하지 않음',
+    status:'원인불명', tags:['네트워크','KT','와이파이','태블릿','출결'],
+    tip:'와이파이는 인증서가 없어 보안상 약점이 있음 (타사는 와이파이 → 거리 멀어지면 끊김, 당사는 유심 방식으로 계약). 그래도 이 학교는 학교 네트워크 문제로 와이파이가 더 잘 됨'});
+  const l2=L({school:'단국대',event:'실기',place:'체육관 지하2층',
+    situation:'채점위원 중간 교체. 태블릿 1번 → 예비 태블릿 0번으로 교체',
+    action:'0번 태블릿 시스템 설정 변경(건너뛰기 true(73번), 100% 시 마감 false(62번), 100% 시 인쇄 false) → 인쇄 → 기존 채점위원 서명 → 태블릿 전달',
+    result:'교체 완료', tags:['채점위원','태블릿','설정','인쇄','교체'],
+    tip:'서명을 빨리 받아야 하므로 대기 시간에 예비 태블릿을 미리 설정해두기. 방법을 모르면 수기 작성 요청'});
+  const l3=L({school:'단국대',event:'실기',place:'체육관 지하2층',
+    situation:'다음 날 예비 채점위원이 0번 태블릿에서 1번 태블릿으로 변경',
+    action:'전날 사용한 0번 태블릿 사용자 설정에서 이름(tab0 000 부분) 확인 → 1번 태블릿 사용자 설정에서 기존 성함 지우고 0번에 적힌 성함으로 수정',
+    result:'변경 완료', tags:['채점위원','태블릿','설정']});
+  const l4=L({school:'단국대',event:'실기',place:'체육관 지하2층',
+    situation:'채점지 오류', action:'왼쪽 상단 [완료해제] 누르기', result:'해결',
+    tags:['채점시스템','완료해제'], tip:'학교 측에서 먼저 풀어달라고 요청함'});
+  const l5=L({school:'고려대',event:'논술 고사',
+    situation:'고사 시작 전 학생 중도퇴실, 학생이 입실 취소 요청', action:'태블릿에서 입실 → 미확인으로 변경',
+    result:'입실 취소 처리', tags:['출결','태블릿']});
+  const l6=L({school:'고려대',event:'논술 채점 운영',
+    situation:'채점위원 로그인했으나 본채점 진행상황에 해당 채점위원 IP가 안 뜸', action:'재접속 → 갱신',
+    result:'IP 표시됨', tags:['채점시스템','IP','로그인','재접속','갱신']});
+  const l7=L({school:'고려대',event:'논술 채점 운영',
+    situation:'채점하기에서 문제번호가 가로정렬 → 세로정렬로 바뀜, 4-2번이 안 뜸',
+    action:'Ctrl+0으로 확대 여부 확인(100%, 확대 아님) → 로그아웃 → 웹 브라우저 재접속',
+    result:'정상 화면', tags:['채점시스템','화면','로그아웃','재접속']});
+  const S_ = (o)=>Object.assign({id:uid(),tip:'',pinned:false,views:0,status:'해결'},o);
+  const sols=[
+    S_({title:'전자출결 네트워크(유심) 안 됨',tags:['네트워크','KT','와이파이','출결'],status:'임시조치',pinned:true,
+      steps:['예비 태블릿으로 교체해서 확인','그래도 안 되면 와이파이로 연결','와이파이는 보안상 약점이 있으니 임시 조치임을 기록'],tip:l1.tip,caseIds:[l1.id]}),
+    S_({title:'채점위원 중간 교체 (태블릿 교체)',tags:['채점위원','태블릿','설정','인쇄','교체'],pinned:true,
+      steps:['예비 태블릿(0번) 시스템 설정 변경 (기존·임시 태블릿 모두)','① 건너뛰기 → true (73번)','② 진행률 100%일 때 마감 → false (62번)','③ 진행률 100%일 때 인쇄 → false','설정 후 인쇄','인쇄물에 기존 채점위원 서명 받기 (빨리!)','새 채점위원께 태블릿 전달','방법을 모르면 → 수기 작성 요청'],
+      tip:'대기 시간에 예비 태블릿을 미리 설정해두기',caseIds:[l2.id]}),
+    S_({title:'예비 채점위원 태블릿 변경 (사용자 이름 수정)',tags:['채점위원','태블릿','설정'],
+      steps:['전날 쓴 태블릿 사용자 설정 → 이름(tab0 000 부분) 확인','바꿀 태블릿 사용자 설정 → 기존 성함 지우기','확인한 성함으로 수정'],caseIds:[l3.id]}),
+    S_({title:'채점지 오류 → 완료해제',tags:['채점시스템','완료해제'],pinned:true,
+      steps:['왼쪽 상단 [완료해제] 누르기'],tip:'학교 측에서 먼저 요청하는 경우가 있음',caseIds:[l4.id]}),
+    S_({title:'학생 입실 취소 (중도퇴실)',tags:['출결','태블릿'],
+      steps:['태블릿에서 입실 → 미확인으로 변경'],caseIds:[l5.id]}),
+    S_({title:'채점위원 IP 안 뜸 (본채점 진행상황)',tags:['채점시스템','IP','재접속','갱신'],
+      steps:['재접속','갱신'],caseIds:[l6.id]}),
+    S_({title:'채점 화면 깨짐 / 문제번호 정렬 이상 / 문제 안 뜸',tags:['채점시스템','화면','재접속'],
+      steps:['Ctrl+0 으로 화면 배율 100% 확인','로그아웃','웹 브라우저 닫고 재접속'],caseIds:[l7.id]})
+  ];
+  [[l1,0],[l2,1],[l3,2],[l4,3],[l5,4],[l6,5],[l7,6]].forEach(([l,i])=>l.solutionId=sols[i].id);
+  return {
+    v:1, logs:[l1,l2,l3,l4,l5,l6,l7], sols, memos:[],
+    abbr:Object.assign({},DEFAULT_ABBR), tagRules:JSON.parse(JSON.stringify(DEFAULT_TAGRULES)),
+    learned:{}, todaySchool:'', aiSite:'claude', aiCustom:'', lastBackup:Date.now(), backupSnooze:0
+  };
+}
+function load(){
+  try{ const raw=localStorage.getItem(KEY); if(raw){ const d=JSON.parse(raw); if(d && d.v===1) return d; } }catch(e){}
+  return seed();
+}
+let S = load();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('⚠️ 저장 실패: 브라우저 저장 공간을 확인하세요'); } }
+save();
+
+/* ================= 유틸 ================= */
+const $ = (s,r=document)=>r.querySelector(s);
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+function compact(s){ return String(s||'').toLowerCase().replace(/\s+/g,''); }
+function schools(){
+  const set=new Set(S.logs.map(l=>l.school).filter(Boolean));
+  return [...set].sort((a,b)=>a.localeCompare(b,'ko'));
+}
+function logById(id){ return S.logs.find(l=>l.id===id); }
+function solById(id){ return S.sols.find(s=>s.id===id); }
+function solSchools(s){ return [...new Set((s.caseIds||[]).map(logById).filter(Boolean).map(l=>l.school))]; }
+
+/* 한글 자모 분해 (오타 검색용) */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+function jamo(s){
+  let out='';
+  for(const ch of s){
+    const c=ch.charCodeAt(0)-0xAC00;
+    if(c>=0 && c<11172){ out+=CHO[Math.floor(c/588)]+JUNG[Math.floor((c%588)/28)]+JONG[c%28]; }
+    else out+=ch;
+  }
+  return out;
+}
+function lev(a,b,max){
+  const m=a.length,n=b.length; if(Math.abs(m-n)>max) return max+1;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){
+    const cur=[i]; let rowMin=i;
+    for(let j=1;j<=n;j++){ cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); if(cur[j]<rowMin) rowMin=cur[j]; }
+    if(rowMin>max) return max+1;
+    prev=cur;
+  }
+  return prev[n];
+}
+function fuzzyIn(tokJ, textJ){
+  const L=tokJ.length; if(L<4) return false;
+  const max = L<=7?1:2;
+  for(let w=L-1; w<=L+1; w++){
+    for(let i=0;i+w<=textJ.length;i++){
+      if(lev(tokJ,textJ.substr(i,w),max)<=max) return true;
+    }
+  }
+  return false;
+}
+
+/* ================= 검색 ================= */
+function expandToken(t){
+  const v=new Set([t]);
+  for(const [k,val] of Object.entries(S.abbr)){
+    const kl=k.toLowerCase(), vl=val.toLowerCase();
+    if(t===kl) v.add(vl);
+    else if(kl.length>=2 && t.includes(kl)) v.add(t.replace(kl,vl));
+  }
+  return [...v].map(compact);
+}
+function itemText(it){
+  if(it.kind==='sol'){ const s=it.ref; return [s.title,s.title,(s.steps||[]).join(' '),(s.tags||[]).join(' '),s.tip,solSchools(s).join(' ')].join(' '); }
+  const l=it.ref; return [l.school,l.event,l.place,l.situation,l.situation,l.action,l.result,(l.tags||[]).join(' '),l.tip].join(' ');
+}
+function search(q){
+  const tokens=q.toLowerCase().split(/\s+/).filter(Boolean);
+  if(!tokens.length) return [];
+  const qc=compact(q);
+  const items=[...S.sols.map(s=>({kind:'sol',ref:s})), ...S.logs.map(l=>({kind:'log',ref:l}))];
+  const res=[];
+  for(const it of items){
+    const text=compact(itemText(it)); let tj=null;
+    const title=compact(it.kind==='sol'?it.ref.title:it.ref.situation);
+    let score=0, hit=0;
+    if(qc.length>=2 && text.includes(qc)) { score+=8; }
+    for(const t of tokens){
+      const vars=expandToken(t); let got=0;
+      for(const v of vars){ if(v && text.includes(v)){ got=Math.max(got, title.includes(v)?14:10); } }
+      if(!got){ tj=tj||jamo(text); for(const v of vars){ if(fuzzyIn(jamo(v),tj)){ got=5; break; } } }
+      if(got){ hit++; score+=got; }
+    }
+    if(hit < Math.ceil(tokens.length*0.6)) continue;
+    if(it.kind==='sol') score+=6 + Math.min(it.ref.views||0,10)*0.3;
+    if(S.todaySchool){
+      const sch = it.kind==='sol'? solSchools(it.ref) : [it.ref.school];
+      if(sch.includes(S.todaySchool)) score+=12;
+    }
+    res.push({...it,score});
+  }
+  res.sort((a,b)=>b.score-a.score);
+  // 해결방법과 연결된 일지는 해결방법 바로 밑에 묶지 않고 중복 줄이기: 같은 해결방법 일지는 뒤로
+  return res.slice(0,30);
+}
+
+/* ================= 태그 추천 ================= */
+function words(text){ return (String(text).toLowerCase().match(/[가-힣a-z0-9+]{2,}/g)||[]); }
+function suggestTags(text){
+  const low=String(text).toLowerCase(); const out=new Set();
+  for(const [tag,kws] of Object.entries(S.tagRules)) if(kws.some(k=>k && low.includes(k.toLowerCase()))) out.add(tag);
+  for(const k of KEYWORD_TAGS){
+    const kl=k.toLowerCase();
+    if(/^[a-z]+$/.test(kl)){ if(new RegExp('(^|[^a-z])'+kl+'([^a-z]|$)').test(low)) out.add(k); }
+    else if(low.includes(kl)) out.add(k);
+  }
+  const ws=new Set(words(text));
+  for(const w of ws){ const m=S.learned[w]; if(m) for(const [tag,c] of Object.entries(m)) if(c>=1) out.add(tag); }
+  for(const tag of allTags()) if(tag.length>=2 && low.includes(tag.toLowerCase())) out.add(tag);
+  return [...out];
+}
+function allTags(){ const s=new Set(); S.logs.forEach(l=>(l.tags||[]).forEach(t=>s.add(t))); S.sols.forEach(x=>(x.tags||[]).forEach(t=>s.add(t))); return [...s]; }
+function learnTags(text, finalTags, suggested){
+  const added=finalTags.filter(t=>!suggested.includes(t));
+  if(!added.length) return;
+  const ws=new Set(words(text).filter(w=>w.length>=2 && w.length<=8));
+  for(const w of ws){ S.learned[w]=S.learned[w]||{}; for(const t of added) S.learned[w][t]=(S.learned[w][t]||0)+1; }
+}
+
+/* ================= 규칙 기반 메모 정리 ================= */
+const RX_PROB=/(안\s?됨|안\s?돼|안\s?되|안\s?뜸|안\s?떠|안\s?나옴|안\s?보임|안\s?열|오류|에러|불량|문제|변경됨|바뀜|떨어|끊|퇴실|느림|멈춤|튕|않|없음|누락|요청함|요청$|취소)/;
+const RX_ACT=/(재접속|갱신|교체|변경|바꿈|바꿔|바꾸|누르|눌러|클릭|연결|설정|로그아웃|재로그인|재부팅|껐다|확인|수정|입력|잡음|전환|요청하기|받기|드리기|진행함|조치|해제|지우)/;
+const RX_RES=(/(정상|해결|성공|잘\s?됨|복구|뜸$|됨$|돼$|되었|됐|완료$|나옴$|보임$)/);
+const RX_UNSURE=/(모르겠|추정|확률|것\s?같|듯)/;
+const EVENT_KW=[['논술','채점','논술 채점 운영'],['논술','고사','논술 고사'],['면접',null,'면접'],['실기',null,'실기'],['논술',null,'논술'],['채점',null,'채점 운영'],['고사',null,'고사']];
+
+function knownSchools(){
+  const set=new Set(schools());
+  Object.values(S.abbr).forEach(v=>{ if(/대$|대학교$/.test(v)) set.add(v); });
+  return [...set];
+}
+function findSchool(line){
+  const low=line.toLowerCase();
+  for(const s of knownSchools().sort((a,b)=>b.length-a.length)){ if(low.includes(s.toLowerCase())) return {school:s, raw:s}; }
+  const ws=line.split(/[\s,()]+/);
+  for(const w of ws){ const v=S.abbr[w]||S.abbr[w.toLowerCase()]; if(v && /대$|대학교$/.test(v)) return {school:v, raw:w}; }
+  const m=line.match(/([가-힣]{2,6}대(학교)?)(?=\s|$|\()/);
+  if(m && !/^(반대|최대|확대|기대|교대|세대|대기|무대)$/.test(m[1])) return {school:m[1].replace(/학교$/,''), raw:m[1]};
+  return null;
+}
+function findEvent(line){
+  for(const [a,b,name] of EVENT_KW){ if(line.includes(a) && (!b || line.includes(b))) return name; }
+  return '';
+}
+function expandAbbrText(t){
+  let out=t;
+  for(const [k,v] of Object.entries(S.abbr)){
+    if(/대$|대학교$/.test(v)) continue;
+    if(k.length<2) continue;
+    const re=new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+    out=out.replace(re,v);
+  }
+  return out;
+}
+function classify(c){
+  if(RX_PROB.test(c)) return 'P';
+  if(RX_RES.test(c.trim())) return RX_ACT.test(c) && !/(뜸|됨|정상|해결)\s*$/.test(c.trim()) ? 'A':'R';
+  if(RX_ACT.test(c)) return 'A';
+  return '?';
+}
+function buildDraft(lines, ctx, raw){
+  let clauses=[];
+  for(const ln of lines){
+    const marked=ln
+      .replace(/(안\s?뜸|안\s?됨|안\s?떠|안\s?나옴|안\s?보임|오류|에러|불량|안\s?돼서|안\s?되서)\s+/g,'$1\u0001')
+      .replace(/(했으나|하였으나|했지만)\s+/g,'$1\u0001');
+    marked.split(/\s*(?:\u0001|하니까|했더니|하니\s|하니$|\s후에?\s|→|->|\.\s|;)\s*/).map(s=>s.trim()).filter(s=>s.length>=2||/^(됨|뜸|굿)$/.test(s)).forEach(s=>clauses.push(s));
+  }
+  // 첫 절에서 학교/행사 단어 제거
+  if(clauses.length){
+    let c0=clauses[0];
+    const sc=findSchool(c0); if(sc) c0=c0.replace(sc.raw,'').trim();
+    const ev=sc?findEvent(c0):''; if(ev){ ev.split(' ').forEach(w=>{ if(w!=='운영') c0=c0.replace(new RegExp('^'+w+'\\s*'),'').trim(); }); }
+    clauses[0]=c0; clauses=clauses.filter(Boolean);
+  }
+  const P=[],A=[],R=[],T=[]; let last='P';
+  for(const c0 of clauses){
+    const c=expandAbbrText(c0);
+    if(RX_UNSURE.test(c)){ T.push(c); continue; }
+    let k=classify(c);
+    if(k==='P' && A.length && P.length){ A.push('('+c+')'); last='A'; continue; }
+    if(k==='?') k = (last==='R' && A.length===0) ? 'A' : last;
+    if(k==='R' && !A.length && !P.length) k='P';
+    ({P,A,R})[k].push(c); last=k;
+  }
+  const full=lines.join('\n');
+  let status='';
+  if(R.length) status = RX_UNSURE.test(full) ? '원인불명' : '해결';
+  else if(A.length) status = RX_UNSURE.test(full) ? '원인불명' : '';
+  else status='미해결';
+  const d={id:uid(),school:ctx.school,event:ctx.event,place:ctx.place,date:ctx.date||today(),
+    situation:P.join(', '),action:A.join(' → '),result:R.join(', '),status,tip:T.join(' / '),raw:raw||full};
+  d.suggested=suggestTags([d.situation,d.action,d.result,d.event].join(' '));
+  d.tags=[...d.suggested];
+  return d;
+}
+function ruleParse(memo){
+  const text=memo.replace(/\r/g,'').trim();
+  const blocks=text.split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean);
+  const ctx={school:'',event:'',place:'',date:''};
+  const drafts=[];
+  for(const b of blocks){
+    const lines=b.split('\n').map(s=>s.trim()).filter(Boolean);
+    const first=lines[0];
+    const sc=findSchool(first);
+    if(sc){
+      ctx.school=sc.school;
+      const ev=findEvent(first); if(ev) ctx.event=ev;
+      const pm=first.match(/\(([^)]*)\)/); ctx.place = pm ? pm[1].trim() : (ev? '' : ctx.place);
+      const isHeader = first.length<=40 && !RX_PROB.test(first.replace(/\([^)]*\)/g,'')) && !RX_ACT.test(first.replace(/\([^)]*\)/g,''));
+      if(isHeader){
+        // 헤더 줄에 행사명이 사전에 없으면 학교명/괄호 뺀 나머지를 행사명으로
+        if(!ev){ const rest=first.replace(sc.raw,'').replace(/\([^)]*\)/g,'').trim(); if(rest) ctx.event=rest; }
+        else { const rest=first.replace(sc.raw,'').replace(/\([^)]*\)/g,'').trim(); if(rest) ctx.event=rest; }
+        lines.shift();
+      }
+    }
+    const dm=first.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/); if(dm) ctx.date=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`;
+    if(!lines.length) continue;
+    drafts.push(buildDraft(lines, {...ctx}, b));
+  }
+  return drafts;
+}
+
+/* ================= AI 버튼 (복사·붙여넣기 방식) ================= */
+function aiPrompt(memo){
+  const ab=Object.entries(S.abbr).map(([k,v])=>`${k}=${v}`).join(', ');
+  return `아래 대학 현장 운영 메모를 일지로 정리해줘.
+규칙:
+- 메모에 없는 내용은 지어내지 말고 빈 문자열("")로 둬.
+- 여러 사건이 섞여 있으면 사건별로 나눠줘.
+- 조치가 여러 단계면 " → "로 연결해줘.
+- status는 해결 / 임시조치 / 미해결 / 원인불명 중 하나, 판단이 어려우면 "".
+- 다른 설명 없이 아래 JSON 배열만 답해줘.
+
+[{"school":"대학명","event":"행사명(예: 논술 채점 운영)","place":"장소","date":"YYYY-MM-DD 또는 \\"\\"","situation":"상황","action":"조치","result":"결과","status":"","tags":["태그"],"tip":"주의사항/교훈"}]
+
+참고 줄임말: ${ab}
+기존 태그(가능하면 재사용): ${allTags().join(', ')}
+
+메모:
+"""
+${memo}
+"""`;
+}
+function parseAIAnswer(txt){
+  const s=txt.indexOf('['), e=txt.lastIndexOf(']');
+  if(s<0||e<s) throw new Error('JSON 배열을 찾지 못했어요');
+  const arr=JSON.parse(txt.slice(s,e+1));
+  if(!Array.isArray(arr)) throw new Error('배열 형식이 아니에요');
+  return arr.map(o=>{
+    const d={id:uid(),school:o.school||'',event:o.event||'',place:o.place||'',date:o.date||today(),
+      situation:o.situation||'',action:o.action||'',result:o.result||'',status:STATUSES.includes(o.status)?o.status:'',tip:o.tip||'',raw:''};
+    d.suggested=[...new Set([...(Array.isArray(o.tags)?o.tags:[]), ...suggestTags([d.situation,d.action,d.result].join(' '))])];
+    d.tags=[...d.suggested];
+    return d;
+  });
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); return ok; }
+}
+function aiUrl(){ return S.aiSite==='custom' ? (S.aiCustom||'https://claude.ai/new') : AI_SITES[S.aiSite].url; }
+
+/* ================= 렌더링 ================= */
+let view='search', query='', logFilter='';
+function setView(v){ view=v; render(); window.scrollTo(0,0); if(v==='search') setTimeout(()=>$('#q')&&$('#q').focus(),30); }
+document.getElementById('tabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setView(b.dataset.v); });
+
+function renderToday(){
+  const sel=$('#todaySel'); const list=schools();
+  sel.innerHTML='<option value="">선택 안 함</option>'+list.map(s=>`<option ${s===S.todaySchool?'selected':''}>${esc(s)}</option>`).join('');
+}
+$('#todaySel').addEventListener('change',e=>{ S.todaySchool=e.target.value; save(); render(); });
+
+function statusBadge(st){ return `<span class="badge st-${esc(st||'')}">${esc(st||'❓결과 미입력')}</span>`; }
+function tagChips(tags){ return (tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join(''); }
+
+function solCard(s){
+  const sch=solSchools(s); const n=(s.caseIds||[]).length;
+  const steps=(s.steps||[]);
+  const short = steps.length<=3 ? steps.map(esc).join(' <span class="arrow">→</span> ') : esc(steps[0])+` <span class="arrow">→</span> … (${steps.length}단계)`;
+  return `<div class="card sol" data-open-sol="${s.id}">
+    <div class="row between"><h3>${s.pinned?'📌 ':''}${esc(s.title)}</h3>${statusBadge(s.status)}</div>
+    <div class="action-big">👉 ${short}</div>
+    <div class="meta">📎 ${sch.length?esc(sch.join(', ')):'사례 없음'}${n?` · 사례 ${n}건`:''}</div>
+    <div>${tagChips(s.tags)}</div>
+  </div>`;
+}
+function logCard(l, opts={}){
+  return `<div class="card" data-log="${l.id}">
+    <div class="row between">
+      <div class="meta">${opts.showSchool!==false?`🏫 <b>${esc(l.school||'학교 미입력')}</b> · ${esc(l.event||'')}${l.place?' · '+esc(l.place):''}${l.date?' · '+esc(l.date):''}`:''}</div>
+      ${statusBadge(l.status)}
+    </div>
+    <div class="kv">
+      <b>상황</b><div>${esc(l.situation)||'<span class="meta">-</span>'}</div>
+      <b>조치</b><div>${esc(l.action)||'<span class="meta">-</span>'}</div>
+      <b>결과</b><div>${esc(l.result)||'<span class="meta">-</span>'}</div>
+    </div>
+    ${l.tip?`<div class="tip">💡 ${esc(l.tip)}</div>`:''}
+    <div style="margin-top:6px">${tagChips(l.tags)}</div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn small" data-edit-log="${l.id}">✏️ 수정</button>
+      ${l.solutionId && solById(l.solutionId) ? `<button class="btn small" data-open-sol="${l.solutionId}">📘 해결방법 보기</button>` : `<button class="btn small" data-promote="${l.id}">⭐ 해결방법으로 저장</button>`}
+      <button class="btn small ghost danger" data-del-log="${l.id}">삭제</button>
+    </div>
+  </div>`;
+}
+
+function renderSearch(){
+  const pinned=S.sols.filter(s=>s.pinned);
+  const freq=S.sols.filter(s=>!s.pinned && (s.views||0)>0).sort((a,b)=>b.views-a.views).slice(0,5);
+  let html=`<div class="search"><input id="q" type="text" enterkeyhint="search" placeholder="무슨 문제예요?  예) 아이피, 와파" autocomplete="off" value="${esc(query)}"><button class="clear" id="qclear" aria-label="지우기">✕</button></div>
+  <div class="hint">치는 즉시 검색돼요 · 줄임말·오타 OK · PC에선 <kbd>/</kbd> 키로 바로 검색</div>`;
+  if(!query.trim()){
+    if(S.todaySchool){
+      const ls=S.logs.filter(l=>l.school===S.todaySchool);
+      const warn=ls.filter(l=>l.status!=='해결').concat(ls.filter(l=>l.status==='해결')).slice(0,4);
+      html+=`<div class="banner">📍 <b>${esc(S.todaySchool)}</b> 지난 기록 ${ls.length}건 — 검색 시 이 학교 사례가 먼저 나와요
+        ${warn.map(l=>`<div style="margin-top:4px">${l.status&&l.status!=='해결'?'⚠️':'•'} ${esc(l.place?'['+l.place+'] ':'')}${esc(l.situation.slice(0,50))}${l.situation.length>50?'…':''}</div>`).join('')}</div>`;
+    }
+    html+=`<div class="section-title">📌 고정한 해결방법</div><div class="favs">${pinned.length?pinned.map(s=>`<button class="fav pin" data-open-sol="${s.id}">${esc(s.title)}</button>`).join(''):'<span class="hint">해결방법 카드에서 📌 고정을 누르면 여기 나와요</span>'}</div>`;
+    html+=`<div class="section-title">🔥 자주 찾은 것</div><div class="favs">${freq.length?freq.map(s=>`<button class="fav" data-open-sol="${s.id}">${esc(s.title)}</button>`).join(''):'<span class="hint">해결방법을 열어볼수록 자동으로 채워져요</span>'}</div>`;
+    const memoN=S.memos.filter(m=>!m.done).length;
+    if(memoN) html+=`<div class="banner" style="cursor:pointer" data-go="memo">✍️ 정리 안 한 빠른 메모 <b>${memoN}개</b>가 있어요 → 정리하러 가기</div>`;
+    html+=backupBanner();
+  } else {
+    const res=search(query);
+    html+=`<div id="results">${resultsHTML(res)}</div>`;
+  }
+  return html;
+}
+function resultsHTML(res){
+  if(!res.length) return `<div class="empty">검색 결과가 없어요 🤔<br><span class="hint">다른 단어로 찾아보거나, 해결하고 나서 ✍️ 메모에 기록해두세요</span></div>`;
+  const sols=res.filter(r=>r.kind==='sol'), logs=res.filter(r=>r.kind==='log');
+  let h='';
+  if(sols.length) h+=`<div class="section-title">📘 해결방법 ${sols.length}</div>`+sols.map(r=>solCard(r.ref)).join('');
+  if(logs.length) h+=`<div class="section-title">📒 관련 일지 ${logs.length}</div>`+logs.map(r=>logCard(r.ref)).join('');
+  return h;
+}
+function backupBanner(){
+  const days=(Date.now()-(S.lastBackup||0))/864e5;
+  if(days<7 || Date.now()<(S.backupSnooze||0)) return '';
+  return `<div class="banner" style="background:var(--warn-soft)">💾 마지막 백업 후 ${Math.floor(days)}일 지났어요.
+    <div class="row" style="margin-top:6px"><button class="btn small primary" data-act="export">지금 백업</button><button class="btn small ghost" data-act="snooze">나중에</button></div></div>`;
+}
+
+function renderMemo(){
+  const pending=S.memos.filter(m=>!m.done);
+  return `<div class="section-title">✍️ 빠른 메모</div>
+  <div class="card">
+    <textarea id="memoIn" class="in" style="min-height:110px" placeholder="생각나는 대로 막 적어요. 예) 고대 채점 ip안뜸 재접속 갱신하니까 됨&#10;&#10;메모 앱의 긴 기록을 통째로 붙여넣어도 돼요. (빈 줄로 사건 구분, 첫 줄에 학교명)"></textarea>
+    <div class="toolbar">
+      <button class="btn primary" data-act="memo-parse">⚡ 바로 정리하기</button>
+      <button class="btn" data-act="memo-save">💾 메모만 저장 (나중에 정리)</button>
+      <button class="btn" data-act="memo-ai">🤖 AI로 정리</button>
+    </div>
+    <div class="hint">⚡ 정리는 인터넷 없이 규칙으로 동작해요 · 🤖 AI는 프롬프트를 복사해 AI 사이트를 열어줘요</div>
+  </div>
+  <div class="section-title">📥 정리 안 한 메모 ${pending.length}</div>
+  ${pending.length? pending.map(m=>`<div class="card"><div class="meta">${new Date(m.at).toLocaleString('ko-KR')}</div>
+    <div class="memo-item" style="margin:6px 0">${esc(m.text)}</div>
+    <div class="row"><button class="btn small primary" data-memo-parse="${m.id}">⚡ 정리하기</button><button class="btn small" data-memo-ai="${m.id}">🤖 AI로 정리</button><button class="btn small ghost danger" data-memo-del="${m.id}">삭제</button></div></div>`).join('')
+  : '<div class="empty">정리할 메모가 없어요 👍</div>'}`;
+}
+
+function renderLogs(){
+  const list=schools();
+  let logs=S.logs.slice();
+  if(logFilter) logs=logs.filter(l=>l.school===logFilter);
+  const bySchool={};
+  logs.forEach(l=>{ (bySchool[l.school||'(학교 미입력)']=bySchool[l.school||'(학교 미입력)']||[]).push(l); });
+  let h=`<div class="row between" style="margin-top:8px">
+    <select id="logFilter" class="in" style="max-width:220px"><option value="">🏫 전체 대학 (${S.logs.length})</option>${list.map(s=>`<option ${s===logFilter?'selected':''} value="${esc(s)}">${esc(s)} (${S.logs.filter(l=>l.school===s).length})</option>`).join('')}</select>
+    <button class="btn primary" data-act="new-log">＋ 일지 쓰기</button></div>`;
+  const names=Object.keys(bySchool).sort((a,b)=>a.localeCompare(b,'ko'));
+  if(!names.length) h+='<div class="empty">아직 일지가 없어요</div>';
+  for(const sch of names){
+    h+=`<div class="school-h">🏫 ${esc(sch)}</div>`;
+    const groups={};
+    bySchool[sch].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.createdAt-b.createdAt)).forEach(l=>{
+      const k=`${l.event||'행사 미입력'}${l.place?' · '+l.place:''}${l.date?' · '+l.date:''}`; (groups[k]=groups[k]||[]).push(l);
+    });
+    for(const [k,ls] of Object.entries(groups)){
+      h+=`<div class="event-h">📅 ${esc(k)}</div>`+ls.map(l=>logCard(l,{showSchool:false})).join('');
+    }
+  }
+  return h;
+}
+
+function renderSols(){
+  const sols=S.sols.slice().sort((a,b)=>(b.pinned-a.pinned)||((b.views||0)-(a.views||0)));
+  const tags=allTags().sort((a,b)=>a.localeCompare(b,'ko'));
+  return `<div class="row between" style="margin-top:8px"><div class="meta">총 ${sols.length}개 · 📌 고정 ${sols.filter(s=>s.pinned).length}</div><button class="btn primary" data-act="new-sol">＋ 해결방법 추가</button></div>
+  <div style="margin-top:8px">${tags.map(t=>`<span class="chip btn" data-tagsearch="${esc(t)}">#${esc(t)}</span>`).join('')}</div>
+  ${sols.map(solCard).join('') || '<div class="empty">아직 해결방법이 없어요</div>'}`;
+}
+
+function renderSettings(){
+  const ab=Object.entries(S.abbr).map(([k,v])=>`${k}=${v}`).join('\n');
+  const tr=Object.entries(S.tagRules).map(([k,v])=>`${k}: ${v.join(', ')}`).join('\n');
+  const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('ko-KR'):'없음';
+  return `<div class="section-title">💾 데이터 (이 브라우저에 저장돼요)</div>
+  <div class="card">
+    <div class="meta">일지 ${S.logs.length} · 해결방법 ${S.sols.length} · 메모 ${S.memos.length} · 마지막 백업 ${esc(lb)}</div>
+    <div class="toolbar"><button class="btn primary" data-act="export">📤 내보내기 (백업 파일)</button>
+    <label class="btn" style="display:inline-block">📥 불러오기<input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
+    <div class="hint">PC → 폰으로 옮길 때: PC에서 내보내기 → 파일을 폰으로 전송(카톡 나에게 보내기 등) → 폰에서 불러오기</div>
+  </div>
+  <div class="section-title">🤖 AI 버튼이 열 사이트</div>
+  <div class="card">
+    <select id="aiSite" class="in">${Object.entries(AI_SITES).map(([k,v])=>`<option value="${k}" ${S.aiSite===k?'selected':''}>${v.name}</option>`).join('')}<option value="custom" ${S.aiSite==='custom'?'selected':''}>직접 입력</option></select>
+    <input id="aiCustom" class="in" style="margin-top:8px;${S.aiSite==='custom'?'':'display:none'}" placeholder="https://..." value="${esc(S.aiCustom)}">
+    <div class="hint">AI는 버튼을 누를 때만 쓰여요. 앱은 외부와 통신하지 않아요.</div>
+  </div>
+  <div class="section-title">🔤 줄임말 사전 <span class="meta">한 줄에 하나: 줄임말=원래말</span></div>
+  <div class="card"><textarea id="abbrIn" class="in" style="min-height:160px">${esc(ab)}</textarea>
+    <div class="toolbar"><button class="btn primary" data-act="save-abbr">저장</button></div></div>
+  <div class="section-title">🏷️ 자동 태그 규칙 <span class="meta">태그: 키워드, 키워드</span></div>
+  <div class="card"><textarea id="tagIn" class="in" style="min-height:160px">${esc(tr)}</textarea>
+    <div class="hint">직접 붙인 태그는 자동으로 학습돼요 (학습된 단어 ${Object.keys(S.learned).length}개)</div>
+    <div class="toolbar"><button class="btn primary" data-act="save-tags">저장</button><button class="btn ghost" data-act="clear-learned">학습 초기화</button></div></div>
+  <div class="section-title">⚠️ 초기화</div>
+  <div class="card"><button class="btn danger" data-act="reset">모든 데이터 지우고 예시 데이터로 되돌리기</button></div>`;
+}
+
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  renderToday();
+  const m=$('#main');
+  m.innerHTML = view==='search'?renderSearch(): view==='memo'?renderMemo(): view==='logs'?renderLogs(): view==='sols'?renderSols(): renderSettings();
+  if(view==='search'){
+    const q=$('#q');
+    q.addEventListener('input',()=>{ query=q.value; const r=$('#results');
+      if(query.trim() && r){ r.innerHTML=resultsHTML(search(query)); }
+      else { const pos=q.selectionStart; render(); const nq=$('#q'); nq.focus(); nq.setSelectionRange(pos,pos); } });
+    $('#qclear').onclick=()=>{ query=''; render(); $('#q').focus(); };
+  }
+  if(view==='logs') $('#logFilter').onchange=e=>{ logFilter=e.target.value; render(); };
+  if(view==='settings'){
+    $('#aiSite').onchange=e=>{ S.aiSite=e.target.value; save(); render(); };
+    $('#aiCustom').onchange=e=>{ S.aiCustom=e.target.value.trim(); save(); };
+    $('#importFile').onchange=importData;
+  }
+}
+
+/* ================= 모달 ================= */
+function openModal(title, body, onMount){
+  const root=$('#modalRoot');
+  root.innerHTML=`<div class="modal-bg"><div class="modal"><div class="modal-head"><h2>${title}</h2><button class="btn ghost" data-close>✕</button></div>${body}</div></div>`;
+  const bg=root.firstChild;
+  bg.addEventListener('click',e=>{ if(e.target===bg || e.target.closest('[data-close]')) closeModal(); });
+  onMount && onMount(bg);
+}
+function closeModal(){ $('#modalRoot').innerHTML=''; }
+
+function openSol(id){
+  const s=solById(id); if(!s) return;
+  s.views=(s.views||0)+1; save();
+  const cases=(s.caseIds||[]).map(logById).filter(Boolean);
+  openModal(esc(s.title), `
+    <div class="row">${statusBadge(s.status)} ${tagChips(s.tags)}</div>
+    <div class="section-title">👉 이렇게 하세요 <span class="meta">탭해서 체크</span></div>
+    <ul class="steps card">${(s.steps||[]).map(t=>`<li><span class="box">✓</span><span class="t">${esc(t)}</span></li>`).join('')||'<li>단계가 없어요</li>'}</ul>
+    ${s.tip?`<div class="tip">💡 ${esc(s.tip)}</div>`:''}
+    <div class="section-title">📎 관련 사례 ${cases.length}건</div>
+    ${cases.map(l=>`<div class="card"><div class="meta">🏫 <b>${esc(l.school)}</b> · ${esc(l.event)}${l.place?' · '+esc(l.place):''}${l.date?' · '+esc(l.date):''} ${statusBadge(l.status)}</div><div style="margin-top:4px">${esc(l.situation)}</div>${l.result?`<div class="meta">→ ${esc(l.result)}</div>`:''}</div>`).join('')||'<div class="hint">연결된 일지가 없어요</div>'}
+    <div class="toolbar">
+      <button class="btn" data-pin="${s.id}">${s.pinned?'📌 고정 해제':'📌 고정하기'}</button>
+      <button class="btn" data-edit-sol="${s.id}">✏️ 수정</button>
+      <button class="btn ghost danger" data-del-sol="${s.id}">삭제</button>
+    </div>`, bg=>{
+      bg.querySelectorAll('.steps li').forEach(li=>li.addEventListener('click',()=>li.classList.toggle('done')));
+    });
+}
+
+function tagEditorHTML(tags, suggested){
+  const all=[...new Set([...(suggested||[]),...(tags||[])])];
+  return `<div class="tagbox">${all.map(t=>`<span class="chip btn ${tags.includes(t)?'sel':''}" data-tag="${esc(t)}">${tags.includes(t)?'✅':'➕'} #${esc(t)}</span>`).join('')}
+    <input class="in tagadd" style="margin-top:6px" placeholder="태그 직접 추가 (엔터)"></div>
+    <div class="hint">자동 추천된 태그예요. 탭해서 ✅/➕ 전환 · 직접 붙인 태그는 학습돼요</div>`;
+}
+function bindTagEditor(scope, state){
+  const box=scope.querySelector('.tagbox');
+  const redraw=()=>{ const w=document.createElement('div'); w.innerHTML=tagEditorHTML(state.tags,state.suggested); box.parentNode.replaceChild(w.firstElementChild,box.parentNode.querySelector('.tagbox')); w.remove(); bindTagEditor(scope,state); };
+  box.querySelectorAll('[data-tag]').forEach(c=>c.onclick=()=>{ const t=c.dataset.tag; state.tags=state.tags.includes(t)?state.tags.filter(x=>x!==t):[...state.tags,t]; redraw(); });
+  const inp=box.querySelector('.tagadd');
+  inp.onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); const t=inp.value.trim().replace(/^#/,''); if(t&&!state.tags.includes(t)){ state.tags.push(t); } redraw(); scope.querySelector('.tagadd').focus(); } };
+}
+function logFormHTML(d, idx){
+  const sch=schools();
+  return `<div class="card ${idx!=null?'draft':''}" data-form="${idx??''}">
+    ${idx!=null?`<div class="row between"><b>📒 일지 ${idx+1}</b><label class="meta"><input type="checkbox" data-f="skip"> 이건 저장 안 함</label></div>`:''}
+    <div class="grid2">
+      <div><label class="f">🏫 대학</label><input class="in" data-f="school" list="schoolList" value="${esc(d.school)}"></div>
+      <div><label class="f">📅 날짜</label><input class="in" type="date" data-f="date" value="${esc(d.date)}"></div>
+      <div><label class="f">행사</label><input class="in" data-f="event" value="${esc(d.event)}" placeholder="예: 논술 채점 운영"></div>
+      <div><label class="f">장소</label><input class="in" data-f="place" value="${esc(d.place)}" placeholder="예: 체육관 지하2층"></div>
+    </div>
+    <datalist id="schoolList">${sch.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <label class="f">⚠️ 상황</label><textarea class="in" data-f="situation">${esc(d.situation)}</textarea>
+    <label class="f">🔧 조치 <span class="meta">(단계는 → 로 구분)</span></label><textarea class="in" data-f="action">${esc(d.action)}</textarea>
+    <label class="f">✅ 결과</label><input class="in" data-f="result" value="${esc(d.result)}" placeholder="${d.result?'':'❓ 결과 미입력'}">
+    <label class="f">상태</label><select class="in" data-f="status"><option value="">❓ 미입력</option>${STATUSES.map(s=>`<option ${d.status===s?'selected':''}>${s}</option>`).join('')}</select>
+    <label class="f">💡 팁 / 교훈</label><input class="in" data-f="tip" value="${esc(d.tip)}">
+    <label class="f">🏷️ 태그</label>${tagEditorHTML(d.tags||[], d.suggested||[])}
+    ${idx!=null?`<div class="suggest-slot"></div>`:''}
+  </div>`;
+}
+function readForm(el, base){
+  const d=Object.assign({},base);
+  el.querySelectorAll('[data-f]').forEach(i=>{ if(i.dataset.f==='skip') d.skip=i.checked; else d[i.dataset.f]=i.value.trim(); });
+  return d;
+}
+function similarSol(d){
+  let best=null, bs=0;
+  const dw=new Set(words(d.situation+' '+d.action));
+  for(const s of S.sols){
+    let sc=(s.tags||[]).filter(t=>(d.tags||[]).includes(t)).length*2;
+    words(s.title+' '+(s.steps||[]).join(' ')).forEach(w=>{ if(dw.has(w)) sc+=1; });
+    if(sc>bs){ bs=sc; best=s; }
+  }
+  return bs>=5?best:null;
+}
+
+function openLogEditor(id, preset){
+  const isNew=!id; const l=id?logById(id):Object.assign({id:uid(),school:S.todaySchool||'',event:'',place:'',date:today(),situation:'',action:'',result:'',status:'',tip:'',tags:[]},preset||{});
+  const state={tags:[...(l.tags||[])], suggested:[...(l.tags||[])]};
+  openModal(isNew?'＋ 일지 쓰기':'✏️ 일지 수정', logFormHTML({...l,tags:state.tags,suggested:state.suggested})+`
+    <div class="toolbar"><button class="btn" data-act="retag">🏷️ 태그 다시 추천</button><button class="btn primary" data-act="save-log">저장</button></div>`, bg=>{
+      const form=bg.querySelector('[data-form]');
+      bindTagEditor(form,state);
+      bg.querySelector('[data-act="retag"]').onclick=()=>{ const d=readForm(form,l); const sug=suggestTags([d.situation,d.action,d.result,d.event].join(' ')); state.suggested=[...new Set([...state.suggested,...sug])]; sug.forEach(t=>{ if(!state.tags.includes(t)) state.tags.push(t); }); const w=form.querySelector('.tagbox'); const tmp=document.createElement('div'); tmp.innerHTML=tagEditorHTML(state.tags,state.suggested); w.replaceWith(tmp.firstElementChild); bindTagEditor(form,state); };
+      bg.querySelector('[data-act="save-log"]').onclick=()=>{
+        const d=readForm(form,l); d.tags=state.tags;
+        if(!d.situation && !d.action){ toast('상황이나 조치를 입력해주세요'); return; }
+        learnTags([d.situation,d.action,d.result].join(' '), d.tags, suggestTags([d.situation,d.action,d.result,d.event].join(' ')));
+        if(isNew){ d.createdAt=Date.now(); S.logs.push(d); } else Object.assign(l,d);
+        save(); closeModal(); render(); toast('저장했어요 ✅');
+      };
+    });
+}
+
+function openDrafts(drafts, memoId){
+  if(!drafts.length){ toast('정리할 내용을 찾지 못했어요'); return; }
+  const states=drafts.map(d=>({tags:[...d.tags],suggested:[...d.suggested]}));
+  openModal(`🔎 정리 결과 확인 (${drafts.length}건)`, `<div class="hint">자동으로 채운 내용이에요. 틀린 칸만 고치고 저장하세요.</div>`+
+    drafts.map((d,i)=>logFormHTML({...d},i)).join('')+
+    `<div class="toolbar" style="position:sticky;bottom:-24px;background:var(--bg);padding:10px 0"><button class="btn primary" data-act="save-drafts">✅ 모두 저장</button><button class="btn" data-close>취소</button></div>`, bg=>{
+      bg.querySelectorAll('[data-form]').forEach((f,i)=>{
+        bindTagEditor(f,states[i]);
+        const sim=similarSol(drafts[i]); const slot=f.querySelector('.suggest-slot');
+        if(sim) slot.innerHTML=`<div class="suggest">📘 비슷한 해결방법이 있어요: <b>${esc(sim.title)}</b><br><label><input type="checkbox" data-link="${sim.id}" checked> 이 카드에 사례로 추가</label></div>`;
+        else slot.innerHTML=`<div class="suggest" style="background:var(--chip)"><label><input type="checkbox" data-mksol> ⭐ 해결방법 카드로도 저장</label></div>`;
+      });
+      bg.querySelector('[data-act="save-drafts"]').onclick=()=>{
+        let n=0;
+        bg.querySelectorAll('[data-form]').forEach((f,i)=>{
+          const d=readForm(f,drafts[i]); if(d.skip) return;
+          d.tags=states[i].tags;
+          learnTags([d.situation,d.action,d.result].join(' '), d.tags, drafts[i].suggested);
+          // 학교 줄임말 학습
+          if(d.school && d.raw){ const fw=d.raw.trim().split(/[\s\n(]+/)[0]; if(fw && fw!==d.school && fw.length<=3 && !S.abbr[fw] && !findSchool(fw)) S.abbr[fw]=d.school; }
+          const log={id:d.id,school:d.school,event:d.event,place:d.place,date:d.date,situation:d.situation,action:d.action,result:d.result,status:d.status,tip:d.tip,tags:d.tags,createdAt:Date.now()};
+          S.logs.push(log); n++;
+          const link=f.querySelector('[data-link]'); const mk=f.querySelector('[data-mksol]');
+          if(link && link.checked){ const s=solById(link.dataset.link); s.caseIds.push(log.id); log.solutionId=s.id; s.tags=[...new Set([...s.tags,...log.tags])]; }
+          else if(mk && mk.checked){ promote(log,false); }
+        });
+        if(memoId){ const m=S.memos.find(x=>x.id===memoId); if(m) m.done=true; }
+        save(); closeModal(); render(); toast(`일지 ${n}건 저장했어요 ✅`);
+      };
+    });
+}
+
+function promote(log, open=true){
+  const steps=(log.action||'').split(/\s*(?:→|->|\n)\s*/).map(s=>s.trim()).filter(Boolean);
+  const s={id:uid(),title:(log.situation||'').split(/[.,]/)[0].slice(0,40)||'새 해결방법',tags:[...(log.tags||[])],steps,tip:log.tip||'',caseIds:[log.id],status:log.status||'해결',pinned:false,views:0};
+  S.sols.push(s); log.solutionId=s.id; save();
+  if(open){ render(); openSolEditor(s.id); toast('해결방법으로 저장했어요. 제목을 다듬어주세요 ✏️'); }
+}
+function openSolEditor(id){
+  const isNew=!id;
+  const s=id?solById(id):{id:uid(),title:'',tags:[],steps:[],tip:'',caseIds:[],status:'해결',pinned:false,views:0};
+  const state={tags:[...s.tags],suggested:[...s.tags]};
+  openModal(isNew?'＋ 해결방법 추가':'✏️ 해결방법 수정', `<div class="card" data-form>
+    <label class="f">제목 (어떤 문제?)</label><input class="in" data-f="title" value="${esc(s.title)}" placeholder="예: 채점위원 IP 안 뜸">
+    <label class="f">👉 단계 <span class="meta">(한 줄에 한 단계)</span></label><textarea class="in" data-f="steps" style="min-height:130px">${esc((s.steps||[]).join('\n'))}</textarea>
+    <label class="f">💡 팁</label><input class="in" data-f="tip" value="${esc(s.tip)}">
+    <label class="f">상태</label><select class="in" data-f="status">${STATUSES.map(x=>`<option ${s.status===x?'selected':''}>${x}</option>`).join('')}</select>
+    <label class="f">🏷️ 태그</label>${tagEditorHTML(state.tags,state.suggested)}
+    </div><div class="toolbar"><button class="btn primary" data-act="save-sol">저장</button></div>`, bg=>{
+      const form=bg.querySelector('[data-form]'); bindTagEditor(form,state);
+      bg.querySelector('[data-act="save-sol"]').onclick=()=>{
+        const d=readForm(form,{}); if(!d.title){ toast('제목을 입력해주세요'); return; }
+        Object.assign(s,{title:d.title,steps:d.steps.split('\n').map(x=>x.trim()).filter(Boolean),tip:d.tip,status:d.status,tags:state.tags});
+        if(isNew) S.sols.push(s);
+        save(); closeModal(); render(); toast('저장했어요 ✅');
+      };
+    });
+}
+
+function openAI(memoText, memoId){
+  if(!memoText.trim()){ toast('메모를 먼저 입력해주세요'); return; }
+  const prompt=aiPrompt(memoText);
+  openModal('🤖 AI로 정리', `
+    <div class="card"><b>1.</b> 아래 버튼을 누르면 프롬프트가 복사되고 AI 사이트가 열려요.
+      <div class="toolbar"><button class="btn primary" data-act="ai-go">📋 복사하고 ${esc(S.aiSite==='custom'?'AI 사이트':AI_SITES[S.aiSite].name)} 열기</button><button class="btn" data-act="ai-copy">복사만</button></div>
+      <details><summary class="meta">복사될 내용 보기</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(prompt)}</pre></details></div>
+    <div class="card"><b>2.</b> AI 입력창에 붙여넣고 보내기</div>
+    <div class="card"><b>3.</b> AI의 답변을 전부 복사해서 여기에 붙여넣기
+      <textarea id="aiAns" class="in" style="min-height:120px;margin-top:8px" placeholder='[{"school":"고려대", ...}]'></textarea>
+      <div class="toolbar"><button class="btn primary" data-act="ai-parse">✅ 정리 결과 확인</button></div></div>`, bg=>{
+      bg.querySelector('[data-act="ai-go"]').onclick=async()=>{ await copyText(prompt); window.open(aiUrl(),'_blank','noopener'); toast('복사했어요! AI 창에 붙여넣으세요'); };
+      bg.querySelector('[data-act="ai-copy"]').onclick=async()=>{ toast(await copyText(prompt)?'복사했어요':'복사 실패 — 내용 보기에서 직접 복사하세요'); };
+      bg.querySelector('[data-act="ai-parse"]').onclick=()=>{
+        try{ const drafts=parseAIAnswer($('#aiAns').value); drafts.forEach(d=>d.raw=memoText); closeModal(); openDrafts(drafts, memoId); }
+        catch(e){ toast('⚠️ '+e.message+' — 답변 전체를 복사했는지 확인하세요'); }
+      };
+    });
+}
+
+/* ================= 백업 ================= */
+function exportData(){
+  S.lastBackup=Date.now(); save();
+  const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`현장노트-백업-${today()}.json`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000); render(); toast('백업 파일을 저장했어요 💾');
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.v!==1||!Array.isArray(d.logs)) throw 0;
+      if(!confirm(`불러오면 지금 데이터가 백업 파일 내용으로 바뀌어요.\n(일지 ${d.logs.length} · 해결방법 ${d.sols.length})\n계속할까요?`)) return;
+      S=d; save(); render(); toast('불러왔어요 ✅'); }catch(_){ toast('⚠️ 올바른 백업 파일이 아니에요'); } };
+  r.readAsText(f);
+}
+
+/* ================= 이벤트 위임 ================= */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-open-sol],[data-edit-log],[data-del-log],[data-promote],[data-pin],[data-edit-sol],[data-del-sol],[data-act],[data-go],[data-tagsearch],[data-memo-parse],[data-memo-ai],[data-memo-del]');
+  if(!t) return;
+  const d=t.dataset;
+  if(d.openSol){ openSol(d.openSol); return; }
+  if(d.editLog){ openLogEditor(d.editLog); return; }
+  if(d.delLog){ if(confirm('이 일지를 삭제할까요?')){ S.logs=S.logs.filter(l=>l.id!==d.delLog); S.sols.forEach(s=>s.caseIds=s.caseIds.filter(x=>x!==d.delLog)); save(); render(); } return; }
+  if(d.promote){ promote(logById(d.promote)); return; }
+  if(d.pin){ const s=solById(d.pin); s.pinned=!s.pinned; save(); closeModal(); render(); toast(s.pinned?'📌 고정했어요':'고정 해제했어요'); return; }
+  if(d.editSol){ openSolEditor(d.editSol); return; }
+  if(d.delSol){ if(confirm('이 해결방법을 삭제할까요? (일지는 남아요)')){ S.sols=S.sols.filter(s=>s.id!==d.delSol); S.logs.forEach(l=>{ if(l.solutionId===d.delSol) l.solutionId=''; }); save(); closeModal(); render(); } return; }
+  if(d.go){ setView(d.go); return; }
+  if(d.tagsearch){ query=d.tagsearch; setView('search'); return; }
+  if(d.memoParse){ const m=S.memos.find(x=>x.id===d.memoParse); openDrafts(ruleParse(m.text), m.id); return; }
+  if(d.memoAi){ const m=S.memos.find(x=>x.id===d.memoAi); openAI(m.text, m.id); return; }
+  if(d.memoDel){ if(confirm('메모를 삭제할까요?')){ S.memos=S.memos.filter(x=>x.id!==d.memoDel); save(); render(); } return; }
+  const a=d.act;
+  if(a==='export') exportData();
+  else if(a==='snooze'){ S.backupSnooze=Date.now()+2*864e5; save(); render(); }
+  else if(a==='new-log') openLogEditor(null,{school:logFilter||S.todaySchool||''});
+  else if(a==='new-sol') openSolEditor(null);
+  else if(a==='memo-save'){ const v=$('#memoIn').value.trim(); if(!v) return toast('메모를 입력해주세요'); S.memos.unshift({id:uid(),text:v,at:Date.now(),done:false}); save(); render(); toast('메모 저장했어요. 나중에 정리하세요 📥'); }
+  else if(a==='memo-parse'){ const v=$('#memoIn').value.trim(); if(!v) return toast('메모를 입력해주세요'); const m={id:uid(),text:v,at:Date.now(),done:false}; S.memos.unshift(m); save(); openDrafts(ruleParse(v), m.id); }
+  else if(a==='memo-ai'){ const v=$('#memoIn').value.trim(); if(!v) return toast('메모를 입력해주세요'); const m={id:uid(),text:v,at:Date.now(),done:false}; S.memos.unshift(m); save(); render(); openAI(v, m.id); }
+  else if(a==='save-abbr'){ const o={}; $('#abbrIn').value.split('\n').forEach(l=>{ const [k,...v]=l.split('='); if(k&&v.length&&k.trim()&&v.join('=').trim()) o[k.trim()]=v.join('=').trim(); }); S.abbr=o; save(); toast('줄임말 사전 저장 ✅'); }
+  else if(a==='save-tags'){ const o={}; $('#tagIn').value.split('\n').forEach(l=>{ const i=l.indexOf(':'); if(i>0){ const k=l.slice(0,i).trim(); const v=l.slice(i+1).split(',').map(x=>x.trim()).filter(Boolean); if(k) o[k]=v; } }); S.tagRules=o; save(); toast('태그 규칙 저장 ✅'); }
+  else if(a==='clear-learned'){ if(confirm('학습한 태그 연결을 모두 지울까요?')){ S.learned={}; save(); render(); } }
+  else if(a==='reset'){ if(confirm('정말 모든 데이터를 지울까요? 되돌릴 수 없어요.\n(먼저 내보내기로 백업하는 걸 추천해요)')){ S=seed(); save(); query=''; render(); toast('초기화했어요'); } }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName) && !$('#modalRoot').innerHTML){ e.preventDefault(); if(view!=='search') setView('search'); else $('#q').focus(); }
+  if(e.key==='Escape' && $('#modalRoot').innerHTML) closeModal();
+});
+
+render();
+setTimeout(()=>{ const q=$('#q'); if(q) q.focus(); },50);
+
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
