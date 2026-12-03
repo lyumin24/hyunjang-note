@@ -102,11 +102,13 @@ nav.tabs button.on{background:var(--card);color:var(--accent);box-shadow:var(--s
 label.f{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 4px}
 .in, textarea.in, select.in{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 11px;outline:none}
 .in:focus{border-color:var(--accent)}
-textarea.in{min-height:70px;resize:vertical}
+textarea.in{min-height:120px;resize:vertical;font-size:16px;line-height:1.6}
+textarea.in.lg{min-height:160px}
+.in{font-size:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 @media (min-width:641px){.modal-bg{align-items:center}}
-.modal{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 24px}
+.modal{background:var(--bg);width:100%;max-width:860px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 24px}
 @media (min-width:641px){.modal{border-radius:18px}}
 .modal-head{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;background:var(--bg);padding:6px 0 10px;z-index:2}
 .modal-head h2{margin:0;font-size:18px}
@@ -586,7 +588,7 @@ function renderMemo(){
   const pending=S.memos.filter(m=>!m.done);
   return `<div class="section-title">✍️ 빠른 메모</div>
   <div class="card">
-    <textarea id="memoIn" class="in" style="min-height:110px" placeholder="생각나는 대로 막 적어요. 예) 고대 채점 ip안뜸 재접속 갱신하니까 됨&#10;&#10;메모 앱의 긴 기록을 통째로 붙여넣어도 돼요. (빈 줄로 사건 구분, 첫 줄에 학교명)"></textarea>
+    <textarea id="memoIn" class="in" style="min-height:220px" placeholder="생각나는 대로 막 적어요. 예) 고대 채점 ip안뜸 재접속 갱신하니까 됨&#10;&#10;메모 앱의 긴 기록을 통째로 붙여넣어도 돼요. (빈 줄로 사건 구분, 첫 줄에 학교명)"></textarea>
     <div class="toolbar">
       <button class="btn primary" data-act="memo-parse">⚡ 바로 정리하기</button>
       <button class="btn" data-act="memo-save">💾 메모만 저장 (나중에 정리)</button>
@@ -687,7 +689,10 @@ function openModal(title, body, onMount){
   const bg=root.firstChild;
   bg.addEventListener('click',e=>{ if(e.target===bg || e.target.closest('[data-close]')) closeModal(); });
   onMount && onMount(bg);
+  bg.querySelectorAll('textarea.in').forEach(autoGrow);
 }
+function autoGrow(el){ el.style.height='auto'; el.style.height=Math.max(el.scrollHeight+2, parseFloat(getComputedStyle(el).minHeight)||0)+'px'; }
+document.addEventListener('input',e=>{ if(e.target.matches('textarea.in')) autoGrow(e.target); });
 function closeModal(){ $('#modalRoot').innerHTML=''; }
 
 function openSol(id){
@@ -734,11 +739,11 @@ function logFormHTML(d, idx){
       <div><label class="f">장소</label><input class="in" data-f="place" value="${esc(d.place)}" placeholder="예: 체육관 지하2층"></div>
     </div>
     <datalist id="schoolList">${sch.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
-    <label class="f">⚠️ 상황</label><textarea class="in" data-f="situation">${esc(d.situation)}</textarea>
-    <label class="f">🔧 조치 <span class="meta">(단계는 → 로 구분)</span></label><textarea class="in" data-f="action">${esc(d.action)}</textarea>
-    <label class="f">✅ 결과</label><input class="in" data-f="result" value="${esc(d.result)}" placeholder="${d.result?'':'❓ 결과 미입력'}">
+    <label class="f">⚠️ 상황</label><textarea class="in lg" data-f="situation">${esc(d.situation)}</textarea>
+    <label class="f">🔧 조치 <span class="meta">(단계는 → 로 구분)</span></label><textarea class="in lg" data-f="action">${esc(d.action)}</textarea>
+    <label class="f">✅ 결과</label><textarea class="in" data-f="result" placeholder="❓ 결과 미입력">${esc(d.result)}</textarea>
     <label class="f">상태</label><select class="in" data-f="status"><option value="">❓ 미입력</option>${STATUSES.map(s=>`<option ${d.status===s?'selected':''}>${s}</option>`).join('')}</select>
-    <label class="f">💡 팁 / 교훈</label><input class="in" data-f="tip" value="${esc(d.tip)}">
+    <label class="f">💡 팁 / 교훈</label><textarea class="in" data-f="tip">${esc(d.tip)}</textarea>
     <label class="f">🏷️ 태그</label>${tagEditorHTML(d.tags||[], d.suggested||[])}
     ${idx!=null?`<div class="suggest-slot"></div>`:''}
   </div>`;
@@ -821,8 +826,8 @@ function openSolEditor(id){
   const state={tags:[...s.tags],suggested:[...s.tags]};
   openModal(isNew?'＋ 해결방법 추가':'✏️ 해결방법 수정', `<div class="card" data-form>
     <label class="f">제목 (어떤 문제?)</label><input class="in" data-f="title" value="${esc(s.title)}" placeholder="예: 채점위원 IP 안 뜸">
-    <label class="f">👉 단계 <span class="meta">(한 줄에 한 단계)</span></label><textarea class="in" data-f="steps" style="min-height:130px">${esc((s.steps||[]).join('\n'))}</textarea>
-    <label class="f">💡 팁</label><input class="in" data-f="tip" value="${esc(s.tip)}">
+    <label class="f">👉 단계 <span class="meta">(한 줄에 한 단계)</span></label><textarea class="in lg" data-f="steps" style="min-height:200px">${esc((s.steps||[]).join('\n'))}</textarea>
+    <label class="f">💡 팁</label><textarea class="in" data-f="tip">${esc(s.tip)}</textarea>
     <label class="f">상태</label><select class="in" data-f="status">${STATUSES.map(x=>`<option ${s.status===x?'selected':''}>${x}</option>`).join('')}</select>
     <label class="f">🏷️ 태그</label>${tagEditorHTML(state.tags,state.suggested)}
     </div><div class="toolbar"><button class="btn primary" data-act="save-sol">저장</button></div>`, bg=>{
