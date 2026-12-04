@@ -968,6 +968,36 @@ ${ls.length?`<autoFilter ref="A4:${last}${4+ls.length}"/>`:''}
   return new Blob([zipStore(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
+function journalText(school, from, to){
+  const ls=S.logs.filter(l=>l.school===school && (!from || !l.date || l.date>=from) && (!to || !l.date || l.date<=to))
+    .sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.createdAt||0)-(b.createdAt||0));
+  const dates=ls.map(l=>l.date).filter(Boolean).sort();
+  const period = from||to ? `${from||'처음'} ~ ${to||'현재'}` : (dates.length? `${dates[0]} ~ ${dates[dates.length-1]}` : '-');
+  const L=[];
+  L.push(`${school} 운영 일지`);
+  L.push(`기간: ${period} | 총 ${ls.length}건 | 출력일: ${today()}`);
+  L.push('==================================================');
+  if(!ls.length){ L.push(''); L.push('해당 기간의 기록이 없습니다.'); return L.join('\n'); }
+  const groups=[]; const idx={};
+  ls.forEach(l=>{ const k=[l.date||'',l.event||'',l.place||''].join('|'); if(!(k in idx)){ idx[k]=groups.length; groups.push({date:l.date,event:l.event,place:l.place,items:[]}); } groups[idx[k]].items.push(l); });
+  // 여러 줄 내용은 들여쓰기 맞춰서
+  const field=(label,v)=>{ const lines=String(v||'-').split(/\r?\n/); return `   ${label}: ${lines[0]}` + lines.slice(1).map(x=>`\n         ${x}`).join(''); };
+  for(const g of groups){
+    L.push('');
+    L.push(`[${g.date||'날짜 미입력'}] ${g.event||'행사 미입력'}${g.place?' ('+g.place+')':''}`);
+    L.push('--------------------------------------------------');
+    g.items.forEach((l,i)=>{
+      L.push(`${i+1}.`);
+      L.push(field('상황',l.situation));
+      L.push(field('조치',l.action));
+      L.push(field('결과',l.result));
+      L.push(field('처리',l.status||'미입력'));
+      if(l.tip) L.push(field('비고',l.tip));
+      L.push('');
+    });
+  }
+  return L.join('\n').replace(/\n{3,}/g,'\n\n').replace(/\n+$/,'\n');
+}
 function openJournal(){
   const list=schools();
   if(!list.length){ toast('출력할 일지가 없어요'); return; }
@@ -978,7 +1008,7 @@ function openJournal(){
       <div class="grid2"><div><label class="f">시작일 (선택)</label><input id="jrFrom" type="date" class="in"></div>
       <div><label class="f">종료일 (선택)</label><input id="jrTo" type="date" class="in"></div></div>
       <div class="hint">기간을 비우면 그 학교의 전체 기록이 나와요.</div>
-      <div class="toolbar"><button class="btn primary" data-act="jr-xlsx">📊 엑셀로 저장</button><button class="btn" data-act="jr-print">🖨️ 인쇄 / PDF</button></div>
+      <div class="toolbar"><button class="btn primary" data-act="jr-xlsx">📊 엑셀로 저장</button><button class="btn" data-act="jr-txt">🗒️ 메모장(.txt)으로 저장</button><button class="btn" data-act="jr-copy">📋 텍스트 복사</button><button class="btn" data-act="jr-print">🖨️ 인쇄 / PDF</button></div>
     </div>
     <div class="section-title">미리보기</div>
     <div class="jr-wrap"><style>.jr-wrap ${JR_CSS.replace(/}\n?/g,'} .jr-wrap ').replace(/ \.jr-wrap $/,'')}</style><div id="jrPreview"></div></div>`, bg=>{
@@ -990,6 +1020,16 @@ function openJournal(){
         const blob=journalXlsx(sc,from,to);
         const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${sc}_운영일지_${today()}.xlsx`; a.click();
         setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('엑셀 파일을 저장했어요 📊');
+      };
+      bg.querySelector('[data-act="jr-txt"]').onclick=()=>{
+        const [sc,from,to]=get();
+        const text=journalText(sc,from,to).replace(/\n/g,'\r\n'); // 윈도우 메모장 줄바꿈
+        const blob=new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${sc}_운영일지_${today()}.txt`; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('메모장 파일을 저장했어요 🗒️');
+      };
+      bg.querySelector('[data-act="jr-copy"]').onclick=async()=>{
+        toast(await copyText(journalText(...get())) ? '복사했어요! 메모장이나 카톡에 붙여넣으세요 📋' : '복사 실패 — 메모장 저장을 이용하세요');
       };
       bg.querySelector('[data-act="jr-print"]').onclick=()=>{
         const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
