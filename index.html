@@ -893,6 +893,81 @@ function journalBody(school, from, to){
   }
   return h;
 }
+/* ---- 최소 xlsx 생성기 (오프라인, 외부 라이브러리 없음) ---- */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC_T[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(files){ // [{name, text}] → Uint8Array (압축 없이 저장)
+  const enc=new TextEncoder(); const parts=[]; const central=[]; let off=0;
+  const u16=v=>[v&255,(v>>>8)&255], u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+  for(const f of files){
+    const name=enc.encode(f.name), data=enc.encode(f.text), crc=crc32(data);
+    const head=[...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)];
+    parts.push(new Uint8Array(head),name,data);
+    central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),name);
+    off+=head.length+name.length+data.length;
+  }
+  const cdSize=central.reduce((n,p)=>n+p.length,0);
+  const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cdSize),...u32(off),...u16(0)]);
+  const all=[...parts,...central,end]; const out=new Uint8Array(all.reduce((n,p)=>n+p.length,0)); let o=0; for(const p of all){ out.set(p,o); o+=p.length; } return out;
+}
+function xesc(v){ return String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function colName(i){ return String.fromCharCode(65+i); }
+function journalXlsx(school, from, to){
+  const ls=S.logs.filter(l=>l.school===school && (!from || !l.date || l.date>=from) && (!to || !l.date || l.date<=to))
+    .sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.createdAt||0)-(b.createdAt||0));
+  const dates=ls.map(l=>l.date).filter(Boolean).sort();
+  const period = from||to ? `${from||'처음'} ~ ${to||'현재'}` : (dates.length? `${dates[0]} ~ ${dates[dates.length-1]}` : '-');
+  const cols=[['번호',6],['날짜',12],['행사',14],['장소',14],['상황',40],['조치',40],['결과',24],['처리',10],['비고',30]];
+  const cell=(r,c,v,st)=>`<c r="${colName(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
+  const num=(r,c,v,st)=>`<c r="${colName(c)}${r}" s="${st}"><v>${v}</v></c>`;
+  let rows=`<row r="1" ht="24" customHeight="1">${cell(1,0,school+' 운영 일지',1)}</row>`;
+  rows+=`<row r="2">${cell(2,0,`기간: ${period}   |   총 ${ls.length}건   |   출력일: ${today()}`,5)}</row>`;
+  rows+=`<row r="4">${cols.map(([t],i)=>cell(4,i,t,2)).join('')}</row>`;
+  ls.forEach((l,i)=>{ const r=5+i;
+    const v=[l.date||'',l.event||'',l.place||'',l.situation,l.action,l.result,l.status||'미입력',l.tip];
+    rows+=`<row r="${r}">${num(r,0,i+1,4)}${v.map((x,j)=>cell(r,j+1,x,(j===0||j===6)?4:3)).join('')}</row>`; });
+  const last=colName(cols.length-1);
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${cols.map(([,w],i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${rows}</sheetData>
+${ls.length?`<autoFilter ref="A4:${last}${4+ls.length}"/>`:''}
+<mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>
+<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="14"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="6">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const rawName=school.replace(/[\\\/?*\[\]:]/g,'').slice(0,31)||'일지';
+  const sheetName=xesc(rawName), q=xesc(rawName.replace(/'/g,"''"));
+  const names = ls.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${q}'!$A$4:$${last}$${4+ls.length}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${q}'!$4:$4</definedName></definedNames>` : '';
+  const files=[
+    {name:'[Content_Types].xml',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {name:'_rels/.rels',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets>${names}</workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',text:styles},
+    {name:'xl/worksheets/sheet1.xml',text:sheet},
+  ];
+  return new Blob([zipStore(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
 function openJournal(){
   const list=schools();
   if(!list.length){ toast('출력할 일지가 없어요'); return; }
@@ -903,21 +978,18 @@ function openJournal(){
       <div class="grid2"><div><label class="f">시작일 (선택)</label><input id="jrFrom" type="date" class="in"></div>
       <div><label class="f">종료일 (선택)</label><input id="jrTo" type="date" class="in"></div></div>
       <div class="hint">기간을 비우면 그 학교의 전체 기록이 나와요.</div>
-      <div class="toolbar"><button class="btn primary" data-act="jr-word">📝 워드로 저장</button><button class="btn" data-act="jr-print">🖨️ 인쇄 / PDF</button></div>
+      <div class="toolbar"><button class="btn primary" data-act="jr-xlsx">📊 엑셀로 저장</button><button class="btn" data-act="jr-print">🖨️ 인쇄 / PDF</button></div>
     </div>
     <div class="section-title">미리보기</div>
     <div class="jr-wrap"><style>.jr-wrap ${JR_CSS.replace(/}\n?/g,'} .jr-wrap ').replace(/ \.jr-wrap $/,'')}</style><div id="jrPreview"></div></div>`, bg=>{
       const get=()=>[$('#jrSchool').value,$('#jrFrom').value,$('#jrTo').value];
       const upd=()=>{ $('#jrPreview').innerHTML=journalBody(...get()); };
       ['#jrSchool','#jrFrom','#jrTo'].forEach(id=>$(id).addEventListener('change',upd)); upd();
-      bg.querySelector('[data-act="jr-word"]').onclick=()=>{
-        const [sc]=get();
-        const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(sc)} 운영 일지</title>
-<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
-<style>@page{size:A4;margin:2cm} ${JR_CSS}</style></head><body>${journalBody(...get())}</body></html>`;
-        const blob=new Blob(['﻿'+html],{type:'application/msword'});
-        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${sc}_운영일지_${today()}.doc`; a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('워드 파일을 저장했어요 📝');
+      bg.querySelector('[data-act="jr-xlsx"]').onclick=()=>{
+        const [sc,from,to]=get();
+        const blob=journalXlsx(sc,from,to);
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${sc}_운영일지_${today()}.xlsx`; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('엑셀 파일을 저장했어요 📊');
       };
       bg.querySelector('[data-act="jr-print"]').onclick=()=>{
         const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
