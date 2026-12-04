@@ -116,6 +116,7 @@ textarea.in.lg{min-height:160px}
 .draft{border:2px solid var(--accent-soft)}
 .suggest{background:var(--accent-soft);border-radius:10px;padding:8px 12px;font-size:14px;margin-top:10px}
 .memo-item{white-space:pre-wrap}
+.jr-wrap{background:#fff;color:#000;border:1px solid var(--line);border-radius:8px;padding:20px;max-height:55vh;overflow:auto;margin-top:12px}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 kbd{background:var(--chip);border-radius:4px;padding:0 5px;font-size:12px}
 hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
@@ -611,7 +612,7 @@ function renderLogs(){
   logs.forEach(l=>{ (bySchool[l.school||'(학교 미입력)']=bySchool[l.school||'(학교 미입력)']||[]).push(l); });
   let h=`<div class="row between" style="margin-top:8px">
     <select id="logFilter" class="in" style="max-width:220px"><option value="">🏫 전체 대학 (${S.logs.length})</option>${list.map(s=>`<option ${s===logFilter?'selected':''} value="${esc(s)}">${esc(s)} (${S.logs.filter(l=>l.school===s).length})</option>`).join('')}</select>
-    <button class="btn primary" data-act="new-log">＋ 일지 쓰기</button></div>`;
+    <div class="row"><button class="btn" data-act="journal">📄 일지 출력</button><button class="btn primary" data-act="new-log">＋ 일지 쓰기</button></div></div>`;
   const names=Object.keys(bySchool).sort((a,b)=>a.localeCompare(b,'ko'));
   if(!names.length) h+='<div class="empty">아직 일지가 없어요</div>';
   for(const sch of names){
@@ -861,6 +862,71 @@ function openAI(memoText, memoId){
     });
 }
 
+/* ================= 일지 출력 (워드 / 인쇄) ================= */
+const JR_CSS=`body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000;margin:0}
+h1{font-size:16pt;text-align:center;margin:0 0 4pt}
+.jr-meta{text-align:right;font-size:9pt;margin:0 0 14pt}
+h2{font-size:11pt;margin:16pt 0 6pt;padding-bottom:2pt;border-bottom:1px solid #000}
+table{width:100%;border-collapse:collapse;margin:0 0 6pt;table-layout:fixed}
+th,td{border:1px solid #000;padding:4pt 5pt;vertical-align:top;text-align:left;font-size:9.5pt;word-break:break-all}
+th{background:#eee;font-weight:bold;text-align:center}
+td.c{text-align:center}
+p.none{font-size:10pt}`;
+const JR_COLS=[['번호',6],['상황',26],['조치',26],['결과',16],['처리',11],['비고',15]];
+const JR_TD='border:1px solid #000;padding:4pt 5pt;vertical-align:top';
+function journalBody(school, from, to){
+  const ls=S.logs.filter(l=>l.school===school && (!from || !l.date || l.date>=from) && (!to || !l.date || l.date<=to))
+    .sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.createdAt||0)-(b.createdAt||0));
+  const dates=ls.map(l=>l.date).filter(Boolean).sort();
+  const period = from||to ? `${from||'처음'} ~ ${to||'현재'}` : (dates.length? `${dates[0]} ~ ${dates[dates.length-1]}` : '-');
+  let h=`<h1>${esc(school)} 운영 일지</h1><p class="jr-meta">기간: ${esc(period)} &nbsp;|&nbsp; 총 ${ls.length}건 &nbsp;|&nbsp; 출력일: ${today()}</p>`;
+  if(!ls.length) return h+'<p class="none">해당 기간의 기록이 없습니다.</p>';
+  const groups=[]; const idx={};
+  ls.forEach(l=>{ const k=[l.date||'',l.event||'',l.place||''].join('|'); if(!(k in idx)){ idx[k]=groups.length; groups.push({date:l.date,event:l.event,place:l.place,items:[]}); } groups[idx[k]].items.push(l); });
+  for(const g of groups){
+    h+=`<h2>${esc(g.date||'날짜 미입력')} &nbsp; ${esc(g.event||'행사 미입력')}${g.place?' ('+esc(g.place)+')':''}</h2>
+    <table border="1" cellspacing="0" cellpadding="5" width="100%" style="border-collapse:collapse">
+    <tr>${JR_COLS.map(([t,w])=>`<th width="${w}%" style="${JR_TD}">${t}</th>`).join('')}</tr>
+    ${g.items.map((l,i)=>{ const v=[i+1,l.situation,l.action,l.result,l.status||'미입력',l.tip];
+      return `<tr>${v.map((x,j)=>`<td width="${JR_COLS[j][1]}%" style="${JR_TD}${j===0||j===4?';text-align:center':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('')}
+    </table>`;
+  }
+  return h;
+}
+function openJournal(){
+  const list=schools();
+  if(!list.length){ toast('출력할 일지가 없어요'); return; }
+  const def = logFilter || (list.includes(S.todaySchool)?S.todaySchool:list[0]);
+  openModal('📄 일지 출력', `
+    <div class="card">
+      <label class="f">🏫 대학</label><select id="jrSchool" class="in">${list.map(s=>`<option ${s===def?'selected':''}>${esc(s)}</option>`).join('')}</select>
+      <div class="grid2"><div><label class="f">시작일 (선택)</label><input id="jrFrom" type="date" class="in"></div>
+      <div><label class="f">종료일 (선택)</label><input id="jrTo" type="date" class="in"></div></div>
+      <div class="hint">기간을 비우면 그 학교의 전체 기록이 나와요.</div>
+      <div class="toolbar"><button class="btn primary" data-act="jr-word">📝 워드로 저장</button><button class="btn" data-act="jr-print">🖨️ 인쇄 / PDF</button></div>
+    </div>
+    <div class="section-title">미리보기</div>
+    <div class="jr-wrap"><style>.jr-wrap ${JR_CSS.replace(/}\n?/g,'} .jr-wrap ').replace(/ \.jr-wrap $/,'')}</style><div id="jrPreview"></div></div>`, bg=>{
+      const get=()=>[$('#jrSchool').value,$('#jrFrom').value,$('#jrTo').value];
+      const upd=()=>{ $('#jrPreview').innerHTML=journalBody(...get()); };
+      ['#jrSchool','#jrFrom','#jrTo'].forEach(id=>$(id).addEventListener('change',upd)); upd();
+      bg.querySelector('[data-act="jr-word"]').onclick=()=>{
+        const [sc]=get();
+        const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(sc)} 운영 일지</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
+<style>@page{size:A4;margin:2cm} ${JR_CSS}</style></head><body>${journalBody(...get())}</body></html>`;
+        const blob=new Blob(['﻿'+html],{type:'application/msword'});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${sc}_운영일지_${today()}.doc`; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('워드 파일을 저장했어요 📝');
+      };
+      bg.querySelector('[data-act="jr-print"]').onclick=()=>{
+        const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+        const d=f.contentDocument; d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(get()[0])} 운영 일지</title><style>@page{size:A4;margin:15mm} ${JR_CSS}</style></head><body>${journalBody(...get())}</body></html>`); d.close();
+        setTimeout(()=>{ f.contentWindow.focus(); f.contentWindow.print(); setTimeout(()=>f.remove(),2000); },200);
+      };
+    });
+}
+
 /* ================= 백업 ================= */
 function exportData(){
   S.lastBackup=Date.now(); save();
@@ -897,6 +963,7 @@ document.addEventListener('click',e=>{
   const a=d.act;
   if(a==='export') exportData();
   else if(a==='snooze'){ S.backupSnooze=Date.now()+2*864e5; save(); render(); }
+  else if(a==='journal') openJournal();
   else if(a==='new-log') openLogEditor(null,{school:logFilter||S.todaySchool||''});
   else if(a==='new-sol') openSolEditor(null);
   else if(a==='memo-save'){ const v=$('#memoIn').value.trim(); if(!v) return toast('메모를 입력해주세요'); S.memos.unshift({id:uid(),text:v,at:Date.now(),done:false}); save(); render(); toast('메모 저장했어요. 나중에 정리하세요 📥'); }
