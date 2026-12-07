@@ -688,7 +688,15 @@ function openModal(title, body, onMount){
   const root=$('#modalRoot');
   root.innerHTML=`<div class="modal-bg"><div class="modal"><div class="modal-head"><h2>${title}</h2><button class="btn ghost" data-close>✕</button></div>${body}</div></div>`;
   const bg=root.firstChild;
-  bg.addEventListener('click',e=>{ if(e.target===bg || e.target.closest('[data-close]')) closeModal(); });
+  // 배경에서 누르고 배경에서 뗐을 때만 닫기 (입력칸에서 드래그하다 바깥에서 놓아도 안 닫히게)
+  let downOnBg=false;
+  bg.addEventListener('mousedown',e=>{ downOnBg = e.target===bg; });
+  bg.addEventListener('touchstart',e=>{ downOnBg = e.target===bg; },{passive:true});
+  bg.addEventListener('click',e=>{
+    if(e.target.closest('[data-close]')) { closeModal(); return; }
+    if(e.target===bg && downOnBg) closeModal();
+    downOnBg=false;
+  });
   onMount && onMount(bg);
   bg.querySelectorAll('textarea.in').forEach(autoGrow);
 }
