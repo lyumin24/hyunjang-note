@@ -124,6 +124,9 @@ textarea.in.lg{min-height:160px}
 .imp input[type=checkbox]{width:20px;height:20px;margin-top:3px;flex:none}
 .imp.done .imp-text{color:var(--sub);text-decoration:line-through}
 .imp-text{white-space:pre-wrap;flex:1}
+.sync-st{border:0;background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12.5px;margin-right:8px;cursor:pointer;color:inherit}
+.sync-st.err{background:var(--warn-soft)}
+.steps-guide li{margin:6px 0}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 kbd{background:var(--chip);border-radius:4px;padding:0 5px;font-size:12px}
 hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
@@ -134,7 +137,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
   <header class="top">
     <div class="brand">
       <h1>📒 현장노트</h1>
-      <div class="today">📍 오늘 <select id="todaySel"></select></div>
+      <div class="today"><button id="syncSt" class="sync-st" data-go="settings" hidden></button>📍 오늘 <select id="todaySel"></select></div>
     </div>
     <nav class="tabs" id="tabs">
       <button data-v="search"><span class="ico">🔍</span>검색</button>
@@ -242,7 +245,7 @@ function load(){
 let S = load();
 function ensureData(){ S.works=S.works||[]; S.imps=S.imps||[]; }
 ensureData();
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('⚠️ 저장 실패: 브라우저 저장 공간을 확인하세요'); } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('⚠️ 저장 실패: 브라우저 저장 공간을 확인하세요'); } if(window.__syncReady) scheduleSync(); }
 save();
 
 /* ================= 유틸 ================= */
@@ -517,7 +520,7 @@ function renderToday(){
 $('#todaySel').addEventListener('change',e=>{ S.todaySchool=e.target.value; save(); render(); });
 
 function ymd(t){ if(!t) return ''; const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function writtenInfo(o){ const c=ymd(o.createdAt), u=ymd(o.updatedAt); return c? `✍️ 작성 ${c}${u&&u!==c?' · 수정 '+u:''}` : (u?`✍️ 수정 ${u}`:''); }
+function writtenInfo(o){ const c=ymd(o.createdAt), u=ymd(o.updatedAt); const who=o.author?esc(o.author)+' · ':''; const ed=o.editor&&o.editor!==o.author?' ('+esc(o.editor)+')':''; return c? `✍️ ${who}작성 ${c}${u&&u!==c?' · 수정 '+u+ed:''}` : (u?`✍️ ${who}수정 ${u}${ed}`:(who?'✍️ '+who.slice(0,-3):'')); }
 function statusBadge(st){ return `<span class="badge st-${esc(st||'')}">${esc(st||'❓결과 미입력')}</span>`; }
 function tagChips(tags){ return (tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join(''); }
 
@@ -751,18 +754,12 @@ function renderSettings(){
   const ab=Object.entries(S.abbr).map(([k,v])=>`${k}=${v}`).join('\n');
   const tr=Object.entries(S.tagRules).map(([k,v])=>`${k}: ${v.join(', ')}`).join('\n');
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('ko-KR'):'없음';
-  return `<div class="section-title">💾 데이터 (이 브라우저에 저장돼요)</div>
+  return syncSettingsHTML() + `<div class="section-title">💾 백업</div>
   <div class="card">
     <div class="meta">일지 ${S.logs.length} · 업무정리 ${S.works.length} · 해결방법 ${S.sols.length} · 보완점 ${S.imps.length} · 마지막 백업 ${esc(lb)}</div>
     <div class="toolbar"><button class="btn primary" data-act="export">📤 내보내기 (백업 파일)</button>
     <label class="btn" style="display:inline-block">📥 불러오기<input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
     <div class="hint">PC → 폰으로 옮길 때: PC에서 내보내기 → 파일을 폰으로 전송(카톡 나에게 보내기 등) → 폰에서 불러오기</div>
-  </div>
-  <div class="section-title">🤖 AI 버튼이 열 사이트</div>
-  <div class="card">
-    <select id="aiSite" class="in">${Object.entries(AI_SITES).map(([k,v])=>`<option value="${k}" ${S.aiSite===k?'selected':''}>${v.name}</option>`).join('')}<option value="custom" ${S.aiSite==='custom'?'selected':''}>직접 입력</option></select>
-    <input id="aiCustom" class="in" style="margin-top:8px;${S.aiSite==='custom'?'':'display:none'}" placeholder="https://..." value="${esc(S.aiCustom)}">
-    <div class="hint">AI는 버튼을 누를 때만 쓰여요. 앱은 외부와 통신하지 않아요.</div>
   </div>
   <div class="section-title">🔤 줄임말 사전 <span class="meta">한 줄에 하나: 줄임말=원래말</span></div>
   <div class="card"><textarea id="abbrIn" class="in" style="min-height:160px">${esc(ab)}</textarea>
@@ -789,8 +786,6 @@ function render(){
   if(view==='logs') $('#logFilter').onchange=e=>{ logFilter=e.target.value; render(); };
   if(view==='works') $('#workFilter').onchange=e=>{ workFilter=e.target.value; render(); };
   if(view==='settings'){
-    $('#aiSite').onchange=e=>{ S.aiSite=e.target.value; save(); render(); };
-    $('#aiCustom').onchange=e=>{ S.aiCustom=e.target.value.trim(); save(); };
     $('#importFile').onchange=importData;
   }
 }
@@ -1172,7 +1167,7 @@ function importData(e){
   const r=new FileReader();
   r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.v!==1||!Array.isArray(d.logs)) throw 0;
       if(!confirm(`불러오면 지금 데이터가 백업 파일 내용으로 바뀌어요.\n(일지 ${d.logs.length} · 해결방법 ${d.sols.length})\n계속할까요?`)) return;
-      S=d; ensureData(); save(); render(); toast('불러왔어요 ✅'); }catch(_){ toast('⚠️ 올바른 백업 파일이 아니에요'); } };
+      S=d; ensureData(); if(SY.url){ SY.since=0; SY.sent={}; syncSave(); save(); render(); joinMerge().then(()=>toast('불러온 내용을 팀 기록과 합쳤어요 ✅')); return; } save(); render(); toast('불러왔어요 ✅'); }catch(_){ toast('⚠️ 올바른 백업 파일이 아니에요'); } };
   r.readAsText(f);
 }
 
@@ -1210,14 +1205,205 @@ document.addEventListener('click',e=>{
   else if(a==='save-abbr'){ const o={}; $('#abbrIn').value.split('\n').forEach(l=>{ const [k,...v]=l.split('='); if(k&&v.length&&k.trim()&&v.join('=').trim()) o[k.trim()]=v.join('=').trim(); }); S.abbr=o; save(); toast('줄임말 사전 저장 ✅'); }
   else if(a==='save-tags'){ const o={}; $('#tagIn').value.split('\n').forEach(l=>{ const i=l.indexOf(':'); if(i>0){ const k=l.slice(0,i).trim(); const v=l.slice(i+1).split(',').map(x=>x.trim()).filter(Boolean); if(k) o[k]=v; } }); S.tagRules=o; save(); toast('태그 규칙 저장 ✅'); }
   else if(a==='clear-learned'){ if(confirm('학습한 태그 연결을 모두 지울까요?')){ S.learned={}; save(); render(); } }
-  else if(a==='reset'){ if(confirm('정말 모든 데이터를 지울까요? 되돌릴 수 없어요.\n(먼저 내보내기로 백업하는 걸 추천해요)')){ S=seed(); ensureData(); save(); query=''; render(); toast('초기화했어요'); } }
+  else if(a==='reset'){ if(SY.url){ toast('같이 보기에 연결된 상태에선 초기화할 수 없어요. 먼저 연결을 끊어주세요'); return; } if(confirm('정말 모든 데이터를 지울까요? 되돌릴 수 없어요.\n(먼저 내보내기로 백업하는 걸 추천해요)')){ S=seed(); ensureData(); save(); query=''; render(); toast('초기화했어요'); } }
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName) && !$('#modalRoot').innerHTML){ e.preventDefault(); if(view!=='search') setView('search'); else $('#q').focus(); }
   if(e.key==='Escape' && $('#modalRoot').innerHTML) closeModal();
 });
 
+/* ================= 같이 보기 (구글 시트 동기화) ================= */
+const SYNC_KEY='hyunjangnote.sync';
+const SYNC_KINDS=['logs','works','sols'];
+const SYNC_SKIP=['views','pinned'];          // 고정·조회수는 각자 따로
+let SY=(()=>{ try{ return JSON.parse(localStorage.getItem(SYNC_KEY))||{}; }catch(e){ return {}; } })();
+SY.sent=SY.sent||{}; SY.since=SY.since||0; SY.offset=SY.offset||0;
+function syncSave(){ localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); }
+function syncData(rec){ const o={}; Object.keys(rec).sort().forEach(k=>{ if(!SYNC_SKIP.includes(k)) o[k]=rec[k]; }); return o; }
+function ser(rec){ return JSON.stringify(syncData(rec)); }
+function srvNow(){ return Date.now()+(SY.offset||0); }
+let syncBusy=false, syncAgain=false, syncTimer=null, syncErr='', syncLast=0;
+
+async function syncCall(body){
+  const res=await fetch(SY.url,{method:'POST',body:JSON.stringify(Object.assign({pw:SY.pw},body))});
+  const j=await res.json();
+  if(!j.ok) throw new Error(j.error==='password'?'팀 비밀번호가 틀렸어요':('서버 오류: '+(j.error||'')));
+  return j;
+}
+function scheduleSync(delay=1500){ if(!SY.url) return; clearTimeout(syncTimer); syncTimer=setTimeout(syncNow,delay); }
+
+function applyRemote(records, snap){
+  let changed=false;
+  for(const r of records){
+    const arr=S[r.kind]; if(!arr) continue;
+    const key=r.kind+':'+r.id;
+    const i=arr.findIndex(x=>x.id===r.id);
+    if(i>=0 && snap && ser(arr[i])!==snap[key]) continue;   // 보내는 동안 내가 또 고친 건 다음에 다시 보냄
+    if(r.deleted || !r.data){
+      if(i>=0){ arr.splice(i,1); changed=true;
+        if(r.kind==='logs') S.sols.forEach(x=>x.caseIds=(x.caseIds||[]).filter(c=>c!==r.id));
+        if(r.kind==='sols') S.logs.forEach(l=>{ if(l.solutionId===r.id) l.solutionId=''; }); }
+      delete SY.sent[key]; continue;
+    }
+    if(i>=0){ const cur=arr[i]; const keep={pinned:cur.pinned,views:cur.views};
+      if(ser(cur)!==JSON.stringify(syncData(r.data))){ Object.keys(cur).forEach(k=>delete cur[k]); Object.assign(cur,r.data,keep); changed=true; } }
+    else { arr.push(Object.assign({pinned:false,views:0},r.data)); changed=true; }
+    SY.sent[key]=JSON.stringify(syncData(r.data));
+  }
+  return changed;
+}
+
+async function syncNow(){
+  if(!SY.url) return;
+  if(syncBusy){ syncAgain=true; return; }
+  syncBusy=true; showSync('⏳ 맞추는 중');
+  try{
+    const snap={}, push=[], now=srvNow();
+    for(const kind of SYNC_KINDS){
+      for(const rec of S[kind]){
+        const key=kind+':'+rec.id;
+        if(!SY.sent[key] && !rec.author) rec.author=SY.name||'';
+        const v=ser(rec); snap[key]=v;
+        if(SY.sent[key]!==v){
+          if(SY.sent[key] && SY.name) { rec.editor=SY.name; snap[key]=ser(rec); }
+          push.push({kind,id:rec.id,updatedAt:now,author:rec.author||'',data:syncData(rec)});
+        }
+      }
+    }
+    for(const key of Object.keys(SY.sent)){ if(!(key in snap)){ const [kind,id]=key.split(/:(.*)/); push.push({kind,id,updatedAt:now,deleted:true}); } }
+    const t0=Date.now();
+    const j=await syncCall({action:'push',records:push,since:SY.since});
+    SY.offset=j.now-Math.round((t0+Date.now())/2);
+    for(const r of push){ const key=r.kind+':'+r.id; if(r.deleted) delete SY.sent[key]; else SY.sent[key]=snap[key]; }
+    const changed=applyRemote(j.records, snap);
+    SY.since=j.now; syncErr=''; syncLast=Date.now(); syncSave();
+    try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+    if(changed) refreshView();
+  }catch(e){ syncErr=e.message||String(e); if(/Failed to fetch|NetworkError|Load failed/i.test(syncErr)) syncErr='인터넷 연결을 확인해주세요'; }
+  syncBusy=false; showSync();
+  if(syncAgain){ syncAgain=false; scheduleSync(300); }
+}
+function refreshView(){
+  if($('#modalRoot').innerHTML) { pendingRefresh=true; return; }   // 창이 열려 있으면 닫힌 뒤에
+  if(view==='search') updateResults(); else if(view==='logs'||view==='works'||view==='sols') render();
+}
+let pendingRefresh=false;
+new MutationObserver(()=>{ if(pendingRefresh && !$('#modalRoot').innerHTML){ pendingRefresh=false; refreshView(); } }).observe($('#modalRoot'),{childList:true});
+
+function showSync(busy){
+  const b=$('#syncSt'); if(!b) return;
+  if(!SY.url){ b.hidden=true; return; }
+  b.hidden=false; b.classList.toggle('err',!!syncErr && !busy);
+  b.textContent = busy || (syncErr?'⚠️ 동기화 안 됨':`👥 같이 보기 ${syncLast?new Date(syncLast).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):''}`);
+  b.title = syncErr || '팀과 기록을 맞추고 있어요';
+  if(view==='settings'){ const el=$('#syncInfo'); if(el) el.innerHTML=syncInfoHTML(); }
+}
+function syncInfoHTML(){
+  return syncErr?`<span style="color:var(--danger,#c0392b)">⚠️ ${esc(syncErr)}</span>`:(syncLast?`✅ 마지막으로 맞춘 시각 ${new Date(syncLast).toLocaleTimeString('ko-KR')}`:'⏳ 맞추는 중…');
+}
+function syncSettingsHTML(){
+  if(SY.url) return `<div class="section-title">👥 같이 보기 <span class="meta">연결됨</span></div>
+  <div class="card">
+    <div>내 이름: <b>${esc(SY.name||'')}</b> <span class="meta">· 일지·업무정리·해결방법을 팀과 함께 보고 고쳐요 (보완점은 나만 봐요)</span></div>
+    <div class="meta" id="syncInfo" style="margin-top:6px">${syncInfoHTML()}</div>
+    <div class="toolbar">
+      <button class="btn primary" data-act="sync-invite">🔗 초대 링크 복사</button>
+      <button class="btn" data-act="sync-now">🔄 지금 맞추기</button>
+      <button class="btn" data-act="sync-rename">✏️ 이름 바꾸기</button>
+      <button class="btn ghost danger" data-act="sync-off">연결 끊기</button>
+    </div>
+    <div class="hint">초대 링크를 카톡으로 보내면, 받은 사람은 링크를 열고 이름만 입력하면 돼요. 링크에 팀 비밀번호가 들어 있으니 팀원에게만 보내세요.</div>
+  </div>`;
+  return `<div class="section-title">👥 같이 보기 <span class="meta">구글 시트에 저장해서 팀이 같이 봐요</span></div>
+  <div class="card">
+    <div class="hint" style="margin-top:0">초대 링크를 받았다면 그 링크를 열기만 하면 돼요. 처음 만드는 사람만 아래 순서대로 해주세요.</div>
+    <details style="margin:8px 0"><summary><b>처음 만드는 방법 (10분)</b></summary>
+      <ol class="steps-guide">
+        <li><a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> 를 열어 새 구글 시트를 만들고 이름을 「현장노트」로 바꿔요.</li>
+        <li>시트 메뉴 <b>확장 프로그램 → Apps Script</b> 를 눌러요.</li>
+        <li>원래 있던 코드를 모두 지우고, <button class="btn small" data-act="sync-copycode">📋 시트 코드 복사</button> 를 눌러 붙여넣어요.</li>
+        <li>코드 맨 위 <code>여기에-팀-비밀번호</code> 를 원하는 비밀번호로 바꾸고 💾 저장해요.</li>
+        <li>오른쪽 위 <b>배포 → 새 배포</b> → 톱니바퀴에서 <b>웹 앱</b> 선택 → 실행: <b>나</b>, 액세스 권한: <b>모든 사용자</b> → 배포. (권한 허용 창이 나오면 내 계정 선택 → 고급 → 이동 → 허용)</li>
+        <li>나온 <b>웹 앱 URL</b>을 복사해서 아래에 붙여넣어요.</li>
+      </ol></details>
+    <label class="f">웹 앱 URL</label><input class="in" id="syUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="grid2">
+      <div><label class="f">팀 비밀번호</label><input class="in" id="syPw" type="password"></div>
+      <div><label class="f">내 이름 <span class="meta">(작성자로 표시돼요)</span></label><input class="in" id="syName" placeholder="예: 송민"></div>
+    </div>
+    <div class="toolbar"><button class="btn primary" data-act="sync-connect">연결하기</button></div>
+  </div>`;
+}
+
+// 처음 연결할 때: 팀 기록 받아오고, 같은 내용(예시 데이터 등)은 겹치지 않게 정리
+function sigOf(kind,r){ return kind==='logs'?'L|'+(r.school||'')+'|'+(r.situation||'').trim():kind==='works'?'W|'+(r.title||'').trim()+'|'+(r.school||''):'S|'+(r.title||'').trim(); }
+async function joinMerge(){
+  const j=await syncCall({action:'pull',since:0});
+  SY.offset=j.now-Date.now();
+  const team=j.records.filter(r=>!r.deleted && r.data);
+  const map={};   // 내 id → 팀 id
+  if(team.length){
+    const sig={}; team.forEach(r=>{ sig[sigOf(r.kind,r.data)]=r.id; });
+    for(const kind of SYNC_KINDS){ S[kind]=S[kind].filter(rec=>{ const t=sig[sigOf(kind,rec)]; if(t){ if(t!==rec.id) map[rec.id]=t; return false; } return true; }); }
+    S.logs.forEach(l=>{ if(map[l.solutionId]) l.solutionId=map[l.solutionId]; });
+    S.sols.forEach(x=>{ x.caseIds=(x.caseIds||[]).map(c=>map[c]||c); });
+    const mine=SYNC_KINDS.reduce((n,k)=>n+S[k].length,0);
+    if(mine && !confirm(`팀 기록 ${team.length}건을 받아왔어요.\n이 컴퓨터에만 있는 기록 ${mine}건도 팀에 올릴까요?\n(취소하면 이 컴퓨터 기록은 백업 파일로 내려받고 팀 기록만 보여요)`)){
+      exportData();
+      for(const kind of SYNC_KINDS) S[kind]=[];
+    }
+  }
+  SY.sent={}; applyRemote(j.records,null); SY.since=j.now; syncSave(); save();
+  await syncNow(); render();
+}
+async function syncConnect(url,pw,name){
+  url=(url||'').trim(); name=(name||'').trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return toast('웹 앱 URL을 확인해주세요 (https://script.google.com/... 로 시작해요)');
+  if(!pw) return toast('팀 비밀번호를 입력해주세요');
+  if(!name) return toast('내 이름을 입력해주세요');
+  const old=SY; SY={url,pw,name,sent:{},since:0,offset:0};
+  toast('연결하는 중…');
+  try{ await joinMerge(); toast('같이 보기에 연결했어요 👥'); render(); showSync(); }
+  catch(e){ SY=old; syncSave(); showSync(); toast('⚠️ 연결 실패: '+(/fetch|Network|Load failed|JSON/i.test(e.message)?'URL이나 인터넷을 확인해주세요':e.message)); }
+}
+function inviteLink(){
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify({u:SY.url,p:SY.pw})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin+location.pathname+'#join='+code;
+}
+function checkInvite(){
+  const m=location.hash.match(/#join=([\w-]+)/); if(!m) return;
+  history.replaceState(null,'',location.pathname+location.search);
+  let info; try{ info=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ return toast('초대 링크가 올바르지 않아요'); }
+  if(SY.url===info.u) return toast('이미 같이 보기에 연결돼 있어요 👥');
+  openModal('👥 같이 보기 초대', `<div class="card">
+    <div>팀의 현장노트에 초대받았어요. 이름을 입력하면 팀의 일지·업무정리·해결방법을 같이 보고 고칠 수 있어요.</div>
+    <label class="f">내 이름 <span class="meta">(작성자로 표시돼요)</span></label><input class="in" id="joinName" placeholder="예: 홍길동">
+  </div><div class="toolbar"><button class="btn primary" id="joinGo">참여하기</button></div>`, bg=>{
+    const go=()=>{ const n=bg.querySelector('#joinName').value.trim(); if(!n) return toast('이름을 입력해주세요'); closeModal(); syncConnect(info.u,info.p,n); };
+    bg.querySelector('#joinGo').onclick=go; bg.querySelector('#joinName').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
+    setTimeout(()=>bg.querySelector('#joinName').focus(),50);
+  });
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act^="sync-"]'); if(!t) return;
+  const a=t.dataset.act;
+  if(a==='sync-connect') syncConnect($('#syUrl').value,$('#syPw').value,$('#syName').value);
+  else if(a==='sync-now'){ syncNow().then(()=>toast(syncErr?'⚠️ '+syncErr:'최신으로 맞췄어요 ✅')); }
+  else if(a==='sync-invite') copyText(inviteLink()).then(ok=>toast(ok?'초대 링크를 복사했어요. 카톡에 붙여넣어 보내세요 🔗':'복사 실패'));
+  else if(a==='sync-rename'){ const n=prompt('작성자로 표시될 이름',SY.name||''); if(n&&n.trim()){ SY.name=n.trim(); syncSave(); render(); } }
+  else if(a==='sync-off'){ if(confirm('같이 보기 연결을 끊을까요?\n(지금까지 받은 기록은 이 컴퓨터에 그대로 남아요)')){ SY={sent:{},since:0,offset:0}; syncSave(); render(); showSync(); toast('연결을 끊었어요'); } }
+  else if(a==='sync-copycode'){ fetch('apps-script.gs').then(r=>r.ok?r.text():Promise.reject()).then(copyText).then(ok=>toast(ok?'시트 코드를 복사했어요 📋':'복사 실패')).catch(()=>window.open('https://github.com/lyumin24/hyunjang-note/blob/main/apps-script.gs','_blank')); }
+});
+window.__syncReady=true;
+setInterval(()=>{ if(SY.url && document.visibilityState==='visible') syncNow(); },30000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') scheduleSync(200); });
+window.addEventListener('online',()=>scheduleSync(200));
+
 render();
+showSync();
+checkInvite();
+window.addEventListener("hashchange",checkInvite);
+if(SY.url) scheduleSync(300);
 setTimeout(()=>{ const q=$('#q'); if(q) q.focus(); },50);
 
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
