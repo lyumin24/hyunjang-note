@@ -1316,7 +1316,9 @@ function syncSettingsHTML(){
   </div>`;
   return `<div class="section-title">👥 같이 보기 <span class="meta">구글 시트에 저장해서 팀이 같이 봐요</span></div>
   <div class="card">
-    <div class="hint" style="margin-top:0">초대 링크를 받았다면 그 링크를 열기만 하면 돼요. 처음 만드는 사람만 아래 순서대로 해주세요.</div>
+    <label class="f" style="margin-top:0">📩 초대 링크를 받았나요? 여기에 붙여넣으세요</label>
+    <div class="row"><input class="in" id="joinPaste" placeholder="https://lyumin24.github.io/hyunjang-note/#join=..." style="flex:1"><button class="btn primary" data-act="sync-paste">참여하기</button></div>
+    <div class="hint">초대받은 사람은 이것만 하면 돼요. 아래는 처음 만드는 사람만 해주세요.</div>
     <details style="margin:8px 0"><summary><b>처음 만드는 방법 (10분)</b></summary>
       <ol class="steps-guide">
         <li><a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> 를 열어 새 구글 시트를 만들고 이름을 「현장노트」로 바꿔요.</li>
@@ -1373,6 +1375,10 @@ function inviteLink(){
 function checkInvite(){
   const m=location.hash.match(/#join=([\w-]+)/); if(!m) return;
   history.replaceState(null,'',location.pathname+location.search);
+  openInvite(m[1]);
+}
+function openInvite(code){
+  const m=[null,code];
   let info; try{ info=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ return toast('초대 링크가 올바르지 않아요'); }
   if(SY.url===info.u) return toast('이미 같이 보기에 연결돼 있어요 👥');
   openModal('👥 같이 보기 초대', `<div class="card">
@@ -1387,6 +1393,7 @@ function checkInvite(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act^="sync-"]'); if(!t) return;
   const a=t.dataset.act;
+  if(a==='sync-paste'){ const m=($('#joinPaste').value||'').match(/join=([\w-]+)/); if(!m) return toast('초대 링크 전체를 붙여넣어 주세요 (#join= 이 들어 있어야 해요)'); openInvite(m[1]); return; }
   if(a==='sync-connect') syncConnect($('#syUrl').value,$('#syPw').value,$('#syName').value);
   else if(a==='sync-now'){ syncNow().then(()=>toast(syncErr?'⚠️ '+syncErr:'최신으로 맞췄어요 ✅')); }
   else if(a==='sync-invite') copyText(inviteLink()).then(ok=>toast(ok?'초대 링크를 복사했어요. 카톡에 붙여넣어 보내세요 🔗':'복사 실패'));
