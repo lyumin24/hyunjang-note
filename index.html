@@ -516,6 +516,8 @@ function renderToday(){
 }
 $('#todaySel').addEventListener('change',e=>{ S.todaySchool=e.target.value; save(); render(); });
 
+function ymd(t){ if(!t) return ''; const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function writtenInfo(o){ const c=ymd(o.createdAt), u=ymd(o.updatedAt); return c? `✍️ 작성 ${c}${u&&u!==c?' · 수정 '+u:''}` : (u?`✍️ 수정 ${u}`:''); }
 function statusBadge(st){ return `<span class="badge st-${esc(st||'')}">${esc(st||'❓결과 미입력')}</span>`; }
 function tagChips(tags){ return (tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join(''); }
 
@@ -526,7 +528,7 @@ function solCard(s){
   return `<div class="card sol" data-open-sol="${s.id}">
     <div class="row between"><h3>${s.pinned?'📌 ':''}${esc(s.title)}</h3>${statusBadge(s.status)}</div>
     <div class="action-big">👉 ${short}</div>
-    <div class="meta">📎 ${sch.length?esc(sch.join(', ')):'사례 없음'}${n?` · 사례 ${n}건`:''}</div>
+    <div class="meta">📎 ${sch.length?esc(sch.join(', ')):'사례 없음'}${n?` · 사례 ${n}건`:''}${writtenInfo(s)?' · '+writtenInfo(s):''}</div>
     <div>${tagChips(s.tags)}</div>
   </div>`;
 }
@@ -543,6 +545,7 @@ function logCard(l, opts={}){
     </div>
     ${l.tip?`<div class="tip">💡 ${esc(l.tip)}</div>`:''}
     <div style="margin-top:6px">${tagChips(l.tags)}</div>
+    ${writtenInfo(l)?`<div class="meta" style="margin-top:4px">${writtenInfo(l)}</div>`:''}
     <div class="row" style="margin-top:8px">
       <button class="btn small" data-edit-log="${l.id}">✏️ 수정</button>
       ${l.solutionId && solById(l.solutionId) ? `<button class="btn small" data-open-sol="${l.solutionId}">📘 해결방법 보기</button>` : `<button class="btn small" data-promote="${l.id}">⭐ 해결방법으로 저장</button>`}
@@ -608,7 +611,7 @@ function workCard(w){
   const prev=(w.content||'').split('\n').filter(x=>x.trim()).slice(0,3).join('\n');
   return `<div class="card sol" style="border-left-color:var(--ok)" data-open-work="${w.id}">
     <div class="row between"><h3>${w.pinned?'📌 ':''}${esc(w.title)}</h3><span class="badge st-">${esc(w.category||'업무')}</span></div>
-    <div class="meta">🏫 ${esc(w.school||'공통')}${w.updatedAt?' · 수정 '+new Date(w.updatedAt).toLocaleDateString('ko-KR'):''}</div>
+    <div class="meta">🏫 ${esc(w.school||'공통')}${writtenInfo(w)?' · '+writtenInfo(w):''}</div>
     ${prev?`<div class="work-prev">${esc(prev)}</div>`:''}
     <div>${tagChips(w.tags)}</div>
   </div>`;
@@ -631,7 +634,7 @@ function openWork(id){
   const w=workById(id); if(!w) return;
   w.views=(w.views||0)+1; save();
   openModal(esc(w.title), `
-    <div class="row"><span class="badge st-">${esc(w.category||'업무')}</span><span class="meta">🏫 ${esc(w.school||'공통')}</span> ${tagChips(w.tags)}</div>
+    <div class="row"><span class="badge st-">${esc(w.category||'업무')}</span><span class="meta">🏫 ${esc(w.school||'공통')}${writtenInfo(w)?' · '+writtenInfo(w):''}</span> ${tagChips(w.tags)}</div>
     <div class="card work-body">${workBodyHTML(w.content)||'<span class="meta">내용이 없어요</span>'}</div>
     <div class="toolbar">
       <button class="btn" data-pin-work="${w.id}">${w.pinned?'📌 고정 해제':'📌 고정하기'}</button>
@@ -661,7 +664,7 @@ function openWorkEditor(id, preset){
       bg.querySelector('[data-act="save-work"]').onclick=()=>{
         const d=readForm(form,{}); if(!d.title){ toast('제목을 입력해주세요'); return; }
         Object.assign(w,{title:d.title,school:d.school,category:d.category,content:form.querySelector('[data-f="content"]').value.replace(/\s+$/,''),tags:state.tags,updatedAt:Date.now()});
-        if(isNew) S.works.push(w);
+        if(isNew){ w.createdAt=w.updatedAt; S.works.push(w); }
         const from=w.fromLog; delete w.fromLog;
         if(from && logById(from) && confirm('업무정리로 저장했어요.\n원래 일지는 지울까요? (취소하면 일지도 남아요)')){ S.logs=S.logs.filter(l=>l.id!==from); S.sols.forEach(x=>x.caseIds=(x.caseIds||[]).filter(c=>c!==from)); }
         save(); closeModal(); render(); toast('저장했어요 ✅');
@@ -894,7 +897,7 @@ function openLogEditor(id, preset){
         const d=readForm(form,l); d.tags=state.tags;
         if(!d.situation && !d.action){ toast('상황이나 조치를 입력해주세요'); return; }
         learnTags([d.situation,d.action,d.result].join(' '), d.tags, suggestTags([d.situation,d.action,d.result,d.event].join(' ')));
-        if(isNew){ d.createdAt=Date.now(); S.logs.push(d); } else Object.assign(l,d);
+        if(isNew){ d.createdAt=Date.now(); S.logs.push(d); } else { d.updatedAt=Date.now(); Object.assign(l,d); }
         save(); closeModal(); render(); toast('저장했어요 ✅');
       };
     });
@@ -934,7 +937,7 @@ function openDrafts(drafts, memoId){
 
 function promote(log, open=true){
   const steps=(log.action||'').split(/\s*(?:→|->|\n)\s*/).map(s=>s.trim()).filter(Boolean);
-  const s={id:uid(),title:(log.situation||'').split(/[.,]/)[0].slice(0,40)||'새 해결방법',tags:[...(log.tags||[])],steps,tip:log.tip||'',caseIds:[log.id],status:log.status||'해결',pinned:false,views:0};
+  const s={id:uid(),title:(log.situation||'').split(/[.,]/)[0].slice(0,40)||'새 해결방법',tags:[...(log.tags||[])],steps,tip:log.tip||'',caseIds:[log.id],status:log.status||'해결',pinned:false,views:0,createdAt:Date.now()};
   S.sols.push(s); log.solutionId=s.id; save();
   if(open){ render(); openSolEditor(s.id); toast('해결방법으로 저장했어요. 제목을 다듬어주세요 ✏️'); }
 }
@@ -953,7 +956,7 @@ function openSolEditor(id){
       bg.querySelector('[data-act="save-sol"]').onclick=()=>{
         const d=readForm(form,{}); if(!d.title){ toast('제목을 입력해주세요'); return; }
         Object.assign(s,{title:d.title,steps:d.steps.split('\n').map(x=>x.trim()).filter(Boolean),tip:d.tip,status:d.status,tags:state.tags});
-        if(isNew) S.sols.push(s);
+        if(isNew){ s.createdAt=Date.now(); S.sols.push(s); } else s.updatedAt=Date.now();
         save(); closeModal(); render(); toast('저장했어요 ✅');
       };
     });
@@ -989,7 +992,7 @@ th,td{border:1px solid #000;padding:4pt 5pt;vertical-align:top;text-align:left;f
 th{background:#eee;font-weight:bold;text-align:center}
 td.c{text-align:center}
 p.none{font-size:10pt}`;
-const JR_COLS=[['번호',6],['상황',26],['조치',26],['결과',16],['처리',11],['비고',15]];
+const JR_COLS=[['번호',5],['상황',24],['조치',24],['결과',15],['처리',9],['비고',13],['작성일',10]];
 const JR_TD='border:1px solid #000;padding:4pt 5pt;vertical-align:top';
 function journalBody(school, from, to){
   const ls=S.logs.filter(l=>l.school===school && (!from || !l.date || l.date>=from) && (!to || !l.date || l.date<=to))
@@ -1004,7 +1007,7 @@ function journalBody(school, from, to){
     h+=`<h2>${esc(g.date||'날짜 미입력')} &nbsp; ${esc(g.event||'행사 미입력')}${g.place?' ('+esc(g.place)+')':''}</h2>
     <table border="1" cellspacing="0" cellpadding="5" width="100%" style="border-collapse:collapse">
     <tr>${JR_COLS.map(([t,w])=>`<th width="${w}%" style="${JR_TD}">${t}</th>`).join('')}</tr>
-    ${g.items.map((l,i)=>{ const v=[i+1,l.situation,l.action,l.result,l.status||'미입력',l.tip];
+    ${g.items.map((l,i)=>{ const v=[i+1,l.situation,l.action,l.result,l.status||'미입력',l.tip,ymd(l.createdAt)];
       return `<tr>${v.map((x,j)=>`<td width="${JR_COLS[j][1]}%" style="${JR_TD}${j===0||j===4?';text-align:center':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('')}
     </table>`;
   }
@@ -1034,15 +1037,15 @@ function journalXlsx(school, from, to){
     .sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.createdAt||0)-(b.createdAt||0));
   const dates=ls.map(l=>l.date).filter(Boolean).sort();
   const period = from||to ? `${from||'처음'} ~ ${to||'현재'}` : (dates.length? `${dates[0]} ~ ${dates[dates.length-1]}` : '-');
-  const cols=[['번호',6],['날짜',12],['행사',14],['장소',14],['상황',40],['조치',40],['결과',24],['처리',10],['비고',30]];
+  const cols=[['번호',6],['날짜',12],['행사',14],['장소',14],['상황',40],['조치',40],['결과',24],['처리',10],['비고',30],['작성일',12]];
   const cell=(r,c,v,st)=>`<c r="${colName(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
   const num=(r,c,v,st)=>`<c r="${colName(c)}${r}" s="${st}"><v>${v}</v></c>`;
   let rows=`<row r="1" ht="24" customHeight="1">${cell(1,0,school+' 운영 일지',1)}</row>`;
   rows+=`<row r="2">${cell(2,0,`기간: ${period}   |   총 ${ls.length}건   |   출력일: ${today()}`,5)}</row>`;
   rows+=`<row r="4">${cols.map(([t],i)=>cell(4,i,t,2)).join('')}</row>`;
   ls.forEach((l,i)=>{ const r=5+i;
-    const v=[l.date||'',l.event||'',l.place||'',l.situation,l.action,l.result,l.status||'미입력',l.tip];
-    rows+=`<row r="${r}">${num(r,0,i+1,4)}${v.map((x,j)=>cell(r,j+1,x,(j===0||j===6)?4:3)).join('')}</row>`; });
+    const v=[l.date||'',l.event||'',l.place||'',l.situation,l.action,l.result,l.status||'미입력',l.tip,ymd(l.createdAt)];
+    rows+=`<row r="${r}">${num(r,0,i+1,4)}${v.map((x,j)=>cell(r,j+1,x,(j===0||j===6||j===8)?4:3)).join('')}</row>`; });
   const last=colName(cols.length-1);
   const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -1110,6 +1113,7 @@ function journalText(school, from, to){
       L.push(field('결과',l.result));
       L.push(field('처리',l.status||'미입력'));
       if(l.tip) L.push(field('비고',l.tip));
+      if(l.createdAt) L.push(field('작성',ymd(l.createdAt)));
       L.push('');
     });
   }
